@@ -188,14 +188,15 @@ public class Tavern : MonoBehaviour {
         actor.position=new Vector3(ax,ay,0);
         // Keep the existing portrait as a fallback until a licensed rig is imported.
         if(rig != null){
+            rigAnimator.speed=1f;
             rig.position=new Vector3(ax,.795f,0);
             rig.rotation=Quaternion.Euler(0,180,0);
-            rigAnimator.SetFloat("Drunkenness",Mathf.Clamp01(m.her/100f));
+            rigAnimator.SetFloat("Drunkenness",Mathf.Clamp01(m.her/100f),.18f,dt);
             rigAnimator.SetInteger("Pose",n);
         }
         for(int i=0;i<3;i++){
             var g=glasses[i];
-            bool visible=table&&!(s>=PICK&&i==m.chosen)&&!(s>=DRINK&&i==m.other);
+            bool visible=table&&!(s>=PICK&&s!=LIFT&&i==m.chosen)&&!(s>=DRINK&&i==m.other);
             g.gameObject.SetActive(visible);if(!visible)continue;
             float lift=s==LIFT&&m.chosen==i?Mathf.SmoothStep(0,1,t):0;
             g.position=new Vector3(.43f*(i-1)*(1-lift),.795f+.32f*Mathf.Sin(lift*2.7f),-.78f-lift*1.44f);
@@ -203,7 +204,11 @@ public class Tavern : MonoBehaviour {
             liquid[i].localScale=new Vector3(1,s==FILL?Mathf.Clamp01((f-i)*1.45f):1,1);
         }
     }
-    void Pause(){m.paused=!m.paused;if(m.paused)voice.Pause();else voice.UnPause();}
+    void Pause(){
+        m.paused=!m.paused;
+        if(rigAnimator!=null)rigAnimator.speed=m.paused?0f:1f;
+        if(m.paused)voice.Pause();else voice.UnPause();
+    }
     GUIStyle text;
     Texture2D heart, star;
     static Texture2D Symbol(bool isHeart){
