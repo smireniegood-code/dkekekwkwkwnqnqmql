@@ -1,0 +1,196 @@
+using UnityEngine;
+using static Match;
+using System.Collections.Generic;
+
+public class Tavern : MonoBehaviour {
+    readonly Match m=new Match();
+    readonly Texture2D[] pages=new Texture2D[6];
+    readonly Transform[] glasses=new Transform[3], liquid=new Transform[3];
+    AudioSource voice;
+    Camera cam;
+    Shader amber;
+    Material portrait;
+    Transform actor,room;
+    bool mute;
+    int frame=-1;
+    float focus;
+    Material Mat(Color color,int order,float gloss=0){
+        var mat=new Material(amber){color=color,renderQueue=order};
+        mat.SetFloat("_Gloss",gloss);
+        return mat;
+    }
+    Transform Quad(string name,Material mat,float z,float y,float size){
+        var q=GameObject.CreatePrimitive(PrimitiveType.Quad);
+        q.name=name;q.transform.position=new Vector3(0,y,z);
+        q.transform.localScale=Vector3.one*size;
+        q.GetComponent<Renderer>().sharedMaterial=mat;
+        Destroy(q.GetComponent<Collider>());
+        return q.transform;
+    }
+    // Rotate a cross-section around the vertical axis. Each pair is radius, height.
+    Transform Turn(Transform parent,string name,Material mat,params float[] profile){
+        const int steps=48;
+        var vertices=new List<Vector3>();var indices=new List<int>();
+        for(int j=0;j<profile.Length;j+=2){
+            for(int i=0;i<steps;i++){
+                float angle=i*Mathf.PI*2/steps;
+                vertices.Add(new Vector3(profile[j]*Mathf.Sin(angle),profile[j+1],profile[j]*Mathf.Cos(angle)));
+                if(j==0)continue;
+                int a=vertices.Count-1,b=a+(i==steps-1?1-steps:1);
+                indices.AddRange(new[]{a-steps,b-steps,a,a,b-steps,b});
+            }
+        }
+        var obj=new GameObject(name);obj.transform.SetParent(parent,false);
+        var mesh=new Mesh();mesh.SetVertices(vertices);mesh.SetTriangles(indices,0);mesh.RecalculateNormals();
+        obj.AddComponent<MeshFilter>().sharedMesh=mesh;
+        obj.AddComponent<MeshRenderer>().sharedMaterial=mat;
+        return obj.transform;
+    }
+    void Start(){
+        Application.targetFrameRate=60;
+        cam=gameObject.AddComponent<Camera>();cam.fieldOfView=36;cam.nearClipPlane=.05f;
+        gameObject.AddComponent<AudioListener>();voice=gameObject.AddComponent<AudioSource>();
+        m.play=id=>{voice.Stop();if(!mute&&id>=0){voice.clip=Resources.Load<AudioClip>(id.ToString());voice.Play();}};
+        amber=Resources.Load<Shader>("Amber");
+        var back=Mat(Color.white,3000);back.mainTexture=Resources.Load<Texture2D>("lounge");
+        room=Quad("Oak and rain",back,2.4f,1.32f,3.98f);
+        string[] names={"hearts","sip","reactions","pour","farewell","haunt"};
+        for(int i=0;i<pages.Length;i++)pages[i]=Resources.Load<Texture2D>(names[i]);
+        portrait=Mat(Color.white,3001);
+        actor=Quad("Мелодия",portrait,0,1.59f,1.53f);
+        var brass=Mat(new Color(.65f,.37f,.12f),3006,.65f);
+        var clear=Mat(new Color(.75f,.91f,1,.19f),3005,.85f);
+        var drink=Mat(new Color(.86f,.36f,.06f,.89f),3004,.38f);
+        var shade=Mat(new Color(.07f,.025f,.01f,.52f),3002);
+        for(int i=0;i<3;i++){
+            var g=glasses[i]=new GameObject("Хрусталь "+(i+1)).transform;
+            Turn(g,"Shadow",shade,0,0,.14f,0);
+            Turn(g,"Glass",clear,0,.004f,.084f,.004f,.09f,.016f,.118f,.262f,.11f,.262f,.08f,.04f,0,.04f);
+            Turn(g,"Foot",brass,.085f,.006f,.091f,.016f,.09f,.023f);
+            Turn(g,"Lip",brass,.118f,.253f,.119f,.262f,.109f,.262f);
+            liquid[i]=Turn(g,"Honey",drink,.077f,0,.098f,.155f,0,.155f);
+            liquid[i].localPosition=Vector3.up*.039f;
+        }
+    }
+    void Pose(int n){
+        if(frame==n)return;frame=n;
+        int cols=n>=24&&n<32?4:3,j=n>=32?n-32:n%(cols*2);
+        portrait.mainTexture=pages[n>=32?5:n>=24?4:n/6];
+        portrait.mainTextureScale=new Vector2(1f/cols-.002f,.498f);
+        portrait.mainTextureOffset=new Vector2((j%cols)/(float)cols+.001f,.501f-j/cols*.5f);
+    }
+    void Update(){
+        if(Input.GetKeyDown(KeyCode.Escape)){
+            if(m.state==MENU)Application.Quit();
+            else if(m.state>=END)m.home();else Pause();
+        }
+        if(m.paused)return;
+        float dt=Mathf.Min(.1f,Time.deltaTime);m.t+=dt;m.update();
+        float t=m.t;
+        int s=m.state,n=t%5>4.78f?1:t%5>3?2:0;
+        bool table=s>=FILL&&s<=REACT&&!m.wheel;
+        float f=(t-.36f)/m.pourTime();
+        focus=Mathf.Lerp(focus,m.peek||s==LIFT?1:0,1-Mathf.Exp(-6*dt));
+        cam.transform.position=new Vector3(Mathf.Sin(Time.time*.7f)*.018f,1.32f,-3.3f+focus*.13f);
+        cam.transform.rotation=Quaternion.Euler(2.4f*focus,0,0);
+        room.localScale=new Vector3(Mathf.Max(7.08f,cam.aspect*4.05f),3.98f,1);
+        float ax=s==MENU?cam.aspect*.44f:0,ay=1.59f;
+        if(s==FILL){
+            float u=f-Mathf.Floor(f);
+            n=f<0?18:u<.74f?20:19;
+            ax=.58f*(Mathf.Clamp(Mathf.Floor(f)+Mathf.SmoothStep(0,1,Mathf.InverseLerp(.74f,1,u)),0,2)-1);
+        }
+        if(s==DRINK)n=m.ate?(t<.24?6:t<.58?7:t<1.01?12:t<1.98?13:14):(t<.18?6:t<.63?7:t<.97?8:t<1.2?9:t<1.74?10:t<2.1?9:11);
+        if(s==REACT)n=m.ate?14:m.v[m.other]>=30?5:4;
+        if(s==VISIT)n=t<.39f?36:37;
+        if(s==SPIN)n=17;
+        if(s==RESULT)n=m.hit?5:4;
+        if(s==FALL){
+            float z=t-(m.mogg?1.55f:0);
+            n=z<0?5:!m.mel?16:z<.34?32:z<.72?33:z<1.35?34:35;
+            if(n==35)ay+=z-1.6f;
+        }
+        if(s==END)n=m.ending==4?14:m.lives==0?15:16;
+        if(s==CREDITS)n=24+Mathf.Min(7,(int)(t*1.6f)%8);
+        Pose(n);actor.position=new Vector3(ax,ay,0);
+        for(int i=0;i<3;i++){
+            var g=glasses[i];
+            bool visible=table&&!(s>=PICK&&i==m.chosen)&&!(s>=DRINK&&i==m.other);
+            g.gameObject.SetActive(visible);if(!visible)continue;
+            float lift=s==LIFT&&m.chosen==i?Mathf.SmoothStep(0,1,t):0;
+            g.position=new Vector3(.43f*(i-1)*(1-lift),.795f+.32f*Mathf.Sin(lift*2.7f),-.78f-lift*1.44f);
+            g.rotation=Quaternion.Euler(lift*43,0,-lift*9);
+            liquid[i].localScale=new Vector3(1,s==FILL?Mathf.Clamp01((f-i)*1.45f):1,1);
+        }
+    }
+    void Pause(){m.paused=!m.paused;if(m.paused)voice.Pause();else voice.UnPause();}
+    GUIStyle text;
+    void RectFill(Rect r,Color color){
+        GUI.color=color;GUI.DrawTexture(r,Texture2D.whiteTexture);GUI.color=Color.white;
+    }
+    bool Tile(float x,float y,float width,float height,string s,int size,bool action=false){
+        var r=new Rect(x-width/2,y-height/2,width,height);
+        RectFill(r,new Color(.84f,.59f,.32f,.92f));
+        RectFill(new Rect(r.x+1,r.y+1,width-2,height-2),action?new Color(.06f,.23f,.18f,.98f):new Color(.11f,.07f,.04f,.97f));
+        text.fontSize=size;
+        if(action)return GUI.Button(r,s,text);
+        GUI.Label(r,s,text);return false;
+    }
+    void OnGUI(){
+        if(text==null){
+            text=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,wordWrap=true,fontStyle=FontStyle.Bold};
+            text.normal.textColor=new Color(1,.93f,.8f);
+        }
+        float scale=Screen.height/600f,w=Screen.width/scale,x=w/2;
+        GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
+        int s=m.state;
+        if(s==MENU){
+            float a=w*.26f;
+            Tile(a,159,350,96,"Мелодия",56);
+            if(Tile(a,275,330,68,"Дуэль на рюмках",27,true))m.start(false);
+            if(Tile(a,359,330,68,"Русская рулетка",27,true))m.start(true);
+            if(Tile(a,454,290,50,"Канал разработчика",19,true))Application.OpenURL("https://t.me/plugkids");
+            return;
+        }
+        if(m.paused||s==RECAP){
+            RectFill(new Rect(0,0,w,600),new Color(0,0,0,.62f));
+            Tile(x,144,560,76,m.paused?"Пауза":m.endings[m.ending][0],32);
+            Tile(x,248,560,120,!m.paused?m.endings[m.ending][1]:m.wheel?
+                "Одна из шести звёзд отнимает жизнь. Передать ход можно один раз за ряд.":
+                "При 100 очках сгорает сердце. Взгляд открывает рюмку, замена меняет все три. На 30 и 60 очках вы получаете обе карты.",21);
+            if(m.paused&&Tile(x,354,320,58,"Продолжить",22,true))Pause();
+            if(Tile(x,424,320,58,"Ещё партию",22,true))m.start(m.wheel);
+            if(Tile(x,494,320,58,"К режимам",22,true))m.home();
+            return;
+        }
+        if(s>=END){
+            Tile(x,515,660,100,s==CREDITS?"Мелодия • @ko3aky\nГолос • Екатерина · ElevenLabs":m.sceneLines[m.ending][m.t<3.65?0:1],23);
+            if(Tile(w-98,43,168,50,"Пропустить",19,true)){if(s==END)m.credits();else m.go(RECAP);}
+            return;
+        }
+        if(Tile(89,42,138,52,"Меню",22,true))Pause();
+        if(Tile(w-98,42,155,52,mute?"Без звука":"Звук",21,true)){mute=!mute;voice.mute=mute;}
+        float a1=Mathf.Min(w*.115f,144);
+        Tile(a1,189,175,100,"ВЫ    ♥ "+m.mine+"\n"+(m.wheel?"":m.me+" / 100"),23);
+        Tile(w-a1,189,175,100,"МЕЛОДИЯ    ♥ "+m.lives+"\n"+(m.wheel?"":m.her+" / 100"),21);
+        if(s==FALL||s==VISIT||s==DRINK&&m.ate&&m.t>.58f){
+            Tile(x,462,400,72,s==VISIT?"БУХАЙ, БЛЯТЬ!":s==DRINK?"МАТЬ ЕБАЛ":m.mogg&&m.t<1.55?"МОГГНУТ":(m.mel?"Мелодия":"Вы")+"   −1 ♥",29);
+            return;
+        }
+        Tile(w-a1,325,180,90,m.talk,19);
+        if(m.wheel){
+            int k=s==SPIN?(m.spent+(int)(m.t*15))%6:s==RESULT?m.spent:-1;
+            for(int i=0;i<6;i++)Tile(x+(i-2.5f)*72,441,62,62,i<m.spent?"·":i==k?"✹":"✦",i==k?37:25);
+        }else for(int i=0;i<3;i++){
+            if(!glasses[i].gameObject.activeSelf||s==FILL)continue;
+            Vector3 at=cam.WorldToScreenPoint(glasses[i].position+Vector3.up*.123f);
+            var r=new Rect(at.x/scale-57,600-at.y/scale-57,114,114);
+            if(s==READY&&GUI.Button(r,GUIContent.none,GUIStyle.none))m.choose(i);
+            Tile(r.center.x,r.center.y,53,36,m.known[i]?"+"+m.v[i]:"?",22);
+        }
+        if(Tile(130,551,220,62,m.wheel?"Испытать удачу":m.peek?"Отмена":"Взгляд  ×"+m.looks,21,s==READY&&(m.wheel||m.looks>0)))m.card(false);
+        if(Tile(w-130,551,220,62,m.wheel?"Передать":"Замена  ×"+m.swaps,21,s==READY&&(m.wheel?!m.passed:m.swaps>0)))m.card(true);
+        var sorted=(int[])m.v.Clone();System.Array.Sort(sorted);
+        Tile(x,551,Mathf.Min(336,w-500),58,m.wheel?"Одна метка из "+(6-m.spent):"Раунд "+m.round+"    ·    "+string.Join(" / ",sorted),19);
+    }
+}

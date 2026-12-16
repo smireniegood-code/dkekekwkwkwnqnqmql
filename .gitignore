@@ -1,0 +1,11 @@
+/Library/
+/Temp/
+/Logs/
+/Build/
+/obj/
+/UserSettings/
+*.keystore
+*.p12
+*.apk
+/Tests/bin/
+/Tests/obj/
