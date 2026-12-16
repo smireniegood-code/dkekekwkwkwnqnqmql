@@ -47,6 +47,9 @@ public class Tavern : MonoBehaviour {
         return obj.transform;
     }
     void Start(){
+        bold=Resources.Load<Font>("PT_Sans-Web-Bold");
+        body=Resources.Load<Font>("PT_Sans-Web-Regular");
+        display=Resources.Load<Font>("PT_Serif-Web-Bold");
         Application.targetFrameRate=60;
         cam=gameObject.AddComponent<Camera>();cam.fieldOfView=36;cam.nearClipPlane=.05f;
         gameObject.AddComponent<AudioListener>();voice=gameObject.AddComponent<AudioSource>();
@@ -125,6 +128,7 @@ public class Tavern : MonoBehaviour {
     }
     void Pause(){m.paused=!m.paused;if(m.paused)voice.Pause();else voice.UnPause();}
     GUIStyle text;
+    Font bold,body,display;
     void RectFill(Rect r,Color color){
         GUI.color=color;GUI.DrawTexture(r,Texture2D.whiteTexture);GUI.color=Color.white;
     }
@@ -132,13 +136,18 @@ public class Tavern : MonoBehaviour {
         var r=new Rect(x-width/2,y-height/2,width,height);
         RectFill(r,new Color(.84f,.59f,.32f,.92f));
         RectFill(new Rect(r.x+1,r.y+1,width-2,height-2),action?new Color(.06f,.23f,.18f,.98f):new Color(.11f,.07f,.04f,.97f));
+        text.font=size>=40?display:height>=100&&size<=21?body:bold;
         text.fontSize=size;
-        if(action)return GUI.Button(r,s,text);
-        GUI.Label(r,s,text);return false;
+        text.wordWrap=height>=80;
+        var content=new GUIContent(s);
+        while(text.fontSize>15 && (text.wordWrap?text.CalcHeight(content,width)>height-4:text.CalcSize(content).x>width-4))
+            text.fontSize--;
+        if(action)return GUI.Button(r,content,text);
+        GUI.Label(r,content,text);return false;
     }
     void OnGUI(){
         if(text==null){
-            text=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,wordWrap=true,fontStyle=FontStyle.Bold};
+            text=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,wordWrap=true,fontStyle=FontStyle.Normal,padding=new RectOffset(5,5,1,1)};
             text.normal.textColor=new Color(1,.93f,.8f);
         }
         float scale=Screen.height/600f,w=Screen.width/scale,x=w/2;

@@ -4,7 +4,7 @@
 
 ## Сборка
 
-В Unity Hub требуются Android Build Support, SDK, NDK и OpenJDK. В редакторе переключите платформу на Android, затем выберите Melody → Build Android. Результат сохранится в Build/Melody-Unity.apk. Для автоматической сборки выберите в GitHub Actions задачу Melody Android и Run workflow. Для выбранного варианта [активации GameCI](https://game.ci/docs/github/activation/) заранее задайте секреты UNITY_LICENSE, UNITY_EMAIL и UNITY_PASSWORD в настройках Actions приватного репозитория. Секреты и файлы лицензий нельзя добавлять в Git. Автоматической публикации нет.
+В Unity Hub требуются Android Build Support, SDK, NDK и OpenJDK. В редакторе переключите платформу на Android, затем выберите Melody → Build Android. Результат сохранится в Build/Melody-Unity.apk. Для автоматической сборки выберите в GitHub Actions задачу Melody Android и Run workflow. Для выбранного варианта [активации GameCI](https://game.ci/docs/github/activation/) заранее задайте секреты UNITY_LICENSE, UNITY_EMAIL и UNITY_PASSWORD в настройках Actions репозитория. Секреты и файлы лицензий нельзя добавлять в Git. Автоматической публикации нет.
 
 Из корня проекта команда `dotnet run --project Tests/Rules.csproj` проверяет 200 партий без графики. Тест проверяет достижение экрана итогов в обоих режимах. Сборка в редакторе и проверка графики на устройстве остаются отдельными этапами.
 
@@ -29,3 +29,7 @@
 ## Что проверить на устройстве
 
 Проверить шрифты и кириллицу, прицеливание по внешним рюмкам на экранах 16:9 и 20:9, переход к паузе во время разлива, звук после возврата в приложение и читаемость бликов на тёмном дисплее. Проверить при первом запуске, что импортированы все 42 звуковые дорожки. Визуальный прототип использует рисованный фон, покадрового персонажа и трёхмерные рюмки. Настоящее преломление среды, физическая симуляция жидкости, риг рук и свободное перемещение по залу не реализованы.
+
+## Шрифты
+
+Заголовок использует PT Serif Bold. Кнопки и счёт используют PT Sans Bold, длинные тексты — PT Sans Regular. Файлы лицензий SIL Open Font License включены в Assets/Resources вместе со шрифтами из [PT Sans](https://github.com/google/fonts/tree/main/ofl/ptsans) и [PT Serif](https://github.com/google/fonts/tree/main/ofl/ptserif).
