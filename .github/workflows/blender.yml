@@ -15,7 +15,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install Blender
-        run: sudo apt-get update && sudo apt-get install -y blender xvfb libgl1-mesa-dri
+        run: sudo apt-get update && sudo apt-get install -y blender xvfb libgl1-mesa-dri python3-numpy
+      - name: Check FBX dependency
+        run: blender -b --python-exit-code 1 --python-expr "import numpy; print(numpy.__version__)"
       - name: Generate character
         run: blender -b -t 2 --python-exit-code 1 -P Tools/Blender/melody.py -- "$PWD/output"
       - name: Render preview
