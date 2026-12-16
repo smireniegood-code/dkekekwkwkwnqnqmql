@@ -46,6 +46,50 @@ public class Tavern : MonoBehaviour {
         obj.AddComponent<MeshRenderer>().sharedMaterial=mat;
         return obj.transform;
     }
+    Material Surface(Color color,float gloss=.15f){
+        var mat=new Material(Shader.Find("Standard"));
+        mat.color=color;mat.SetFloat("_Glossiness",gloss);return mat;
+    }
+    void Solid(string name,Vector3 position,Vector3 size,Material material){
+        var obj=GameObject.CreatePrimitive(PrimitiveType.Cube);
+        obj.name=name;obj.transform.SetParent(room,false);
+        obj.transform.localPosition=position;obj.transform.localScale=size;
+        obj.GetComponent<Renderer>().sharedMaterial=material;
+    }
+    void Lamp(string name,Vector3 position,Color color,float intensity,float range){
+        var obj=new GameObject(name);obj.transform.SetParent(room,false);
+        obj.transform.localPosition=position;
+        var light=obj.AddComponent<Light>();light.type=LightType.Point;
+        light.color=color;light.intensity=intensity;light.range=range;
+        light.shadows=LightShadows.None;
+    }
+    void BuildRoom(){
+        room=new GameObject("Spatial tavern").transform;
+        var oak=Surface(new Color(.22f,.105f,.045f));
+        var dark=Surface(new Color(.075f,.038f,.025f));
+        var plaster=Surface(new Color(.32f,.24f,.17f));
+        var brass=Surface(new Color(.55f,.32f,.12f),.5f);
+        Solid("Floor",new Vector3(0,-.12f,0),new Vector3(10,.24f,10),oak);
+        Solid("Rear wall",new Vector3(0,1.8f,3.1f),new Vector3(10,3.6f,.2f),plaster);
+        Solid("Left wall",new Vector3(-4.9f,1.8f,0),new Vector3(.2f,3.6f,6.2f),plaster);
+        Solid("Right wall",new Vector3(4.9f,1.8f,0),new Vector3(.2f,3.6f,6.2f),plaster);
+        Solid("Ceiling",new Vector3(0,3.65f,0),new Vector3(10,.2f,6.2f),dark);
+        Solid("Table top",new Vector3(0,.745f,-.65f),new Vector3(2.5f,.1f,1.45f),oak);
+        foreach(float x in new[]{-1.05f,1.05f})
+            foreach(float z in new[]{-1.18f,-.12f})
+                Solid("Table leg",new Vector3(x,.35f,z),new Vector3(.14f,.7f,.14f),dark);
+        for(int i=-4;i<=4;i++){
+            Solid("Wall timber",new Vector3(i*1.1f,1.8f,2.96f),new Vector3(.13f,3.6f,.16f),dark);
+            Solid("Floor seam",new Vector3(i*1.1f,.005f,0),new Vector3(.018f,.012f,6),dark);
+        }
+        Solid("Wainscot",new Vector3(0,.65f,2.94f),new Vector3(9.8f,1.3f,.12f),oak);
+        foreach(float x in new[]{-2.1f,2.1f}){
+            Solid("Sconce",new Vector3(x,2.1f,2.76f),new Vector3(.16f,.34f,.18f),brass);
+            Lamp("Warm sconce",new Vector3(x,2.35f,2.5f),new Color(1,.63f,.32f),1.6f,5);
+        }
+        Lamp("Table fill",new Vector3(0,2.8f,-1.2f),new Color(1,.82f,.62f),1.2f,5);
+        RenderSettings.ambientLight=new Color(.32f,.28f,.24f);
+    }
     void Start(){
         heart=Symbol(true);star=Symbol(false);
         bold=Resources.Load<Font>("PT_Sans-Web-Bold");
@@ -63,8 +107,7 @@ public class Tavern : MonoBehaviour {
         gameObject.AddComponent<AudioListener>();voice=gameObject.AddComponent<AudioSource>();
         m.play=id=>{voice.Stop();if(!mute&&id>=0){voice.clip=Resources.Load<AudioClip>(id.ToString());voice.Play();}};
         amber=Resources.Load<Shader>("Amber");
-        var back=Mat(Color.white,3000);back.mainTexture=Resources.Load<Texture2D>("lounge");
-        room=Quad("Oak and rain",back,2.4f,1.32f,3.98f);
+        BuildRoom();
         string[] names={"hearts","sip","reactions","pour","farewell","haunt"};
         for(int i=0;i<pages.Length;i++)pages[i]=Resources.Load<Texture2D>(names[i]);
         portrait=Mat(Color.white,3001);
@@ -104,7 +147,7 @@ public class Tavern : MonoBehaviour {
         focus=Mathf.Lerp(focus,m.peek||s==LIFT?1:0,1-Mathf.Exp(-6*dt));
         cam.transform.position=new Vector3(Mathf.Sin(Time.time*.7f)*.018f,1.32f,-3.3f+focus*.13f);
         cam.transform.rotation=Quaternion.Euler(2.4f*focus,0,0);
-        room.localScale=new Vector3(Mathf.Max(7.08f,cam.aspect*4.05f),3.98f,1);
+
         float ax=s==MENU?cam.aspect*.44f:0,ay=1.59f;
         if(s==FILL){
             float u=f-Mathf.Floor(f);
