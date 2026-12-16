@@ -51,7 +51,14 @@ public class Tavern : MonoBehaviour {
         bold=Resources.Load<Font>("PT_Sans-Web-Bold");
         body=Resources.Load<Font>("PT_Sans-Web-Regular");
         display=Resources.Load<Font>("PT_Serif-Web-Bold");
-        Application.targetFrameRate=60;
+        QualitySettings.vSyncCount=0;
+        Application.targetFrameRate=30;
+        Screen.sleepTimeout=SleepTimeout.NeverSleep;
+        Screen.orientation=ScreenOrientation.AutoRotation;
+        Screen.autorotateToPortrait=false;
+        Screen.autorotateToPortraitUpsideDown=false;
+        Screen.autorotateToLandscapeLeft=true;
+        Screen.autorotateToLandscapeRight=true;
         cam=gameObject.AddComponent<Camera>();cam.fieldOfView=36;cam.nearClipPlane=.05f;
         gameObject.AddComponent<AudioListener>();voice=gameObject.AddComponent<AudioSource>();
         m.play=id=>{voice.Stop();if(!mute&&id>=0){voice.clip=Resources.Load<AudioClip>(id.ToString());voice.Play();}};
@@ -182,8 +189,11 @@ public class Tavern : MonoBehaviour {
             text=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,wordWrap=true,fontStyle=FontStyle.Normal,padding=new RectOffset(5,5,1,1)};
             text.normal.textColor=new Color(1,.93f,.8f);
         }
-        float scale=Screen.height/600f,w=Screen.width/scale,x=w/2;
-        GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
+        Rect safe=Screen.safeArea;
+        float scale=Mathf.Max(.01f,Mathf.Min(safe.height/600f,safe.width/960f));
+        float w=safe.width/scale,x=w/2;
+        float top=Screen.height-safe.yMax+(safe.height-600f*scale)*.5f;
+        GUI.matrix=Matrix4x4.TRS(new Vector3(safe.x,top,0),Quaternion.identity,new Vector3(scale,scale,1));
         int s=m.state;
         if(s==MENU){
             float a=w*.26f;
@@ -229,7 +239,7 @@ public class Tavern : MonoBehaviour {
         }else for(int i=0;i<3;i++){
             if(!glasses[i].gameObject.activeSelf||s==FILL)continue;
             Vector3 at=cam.WorldToScreenPoint(glasses[i].position+Vector3.up*.123f);
-            var r=new Rect(at.x/scale-57,600-at.y/scale-57,114,114);
+            var r=new Rect((at.x-safe.x)/scale-57,(Screen.height-at.y-top)/scale-57,114,114);
             if(s==READY&&GUI.Button(r,GUIContent.none,GUIStyle.none))m.choose(i);
             Tile(r.center.x,r.center.y,53,36,m.known[i]?"+"+m.v[i]:"?",22);
         }
