@@ -47,6 +47,7 @@ public class Tavern : MonoBehaviour {
         return obj.transform;
     }
     void Start(){
+        heart=Symbol(true);star=Symbol(false);
         bold=Resources.Load<Font>("PT_Sans-Web-Bold");
         body=Resources.Load<Font>("PT_Sans-Web-Regular");
         display=Resources.Load<Font>("PT_Serif-Web-Bold");
@@ -128,6 +129,37 @@ public class Tavern : MonoBehaviour {
     }
     void Pause(){m.paused=!m.paused;if(m.paused)voice.Pause();else voice.UnPause();}
     GUIStyle text;
+    Texture2D heart, star;
+    static Texture2D Symbol(bool isHeart){
+        const int n=96;
+        var tex=new Texture2D(n,n,TextureFormat.RGBA32,true);
+        for(int y=0;y<n;y++)for(int x=0;x<n;x++){
+            float a=Mathf.Abs(2f*(x+.5f)/n-1),b=2f*(y+.5f)/n-1;
+            float dx=a*1.24f,dy=b*1.32f+.12f;
+            float r=dx*dx+dy*dy-1;
+            bool inside=isHeart?r*r*r<=dx*dx*dy*dy*dy:
+                Mathf.Pow(a,.66f)+Mathf.Pow(Mathf.Abs(b),.66f)<.98f;
+            tex.SetPixel(x,y,new Color(1,1,1,inside?1:0));
+        }
+        tex.wrapMode=TextureWrapMode.Clamp;tex.Apply(true,true);return tex;
+    }
+    void Icon(Texture2D icon,float x,float y,float size,Color tint){
+        GUI.color=tint;
+        GUI.DrawTexture(new Rect(x-size/2,y-size/2,size,size),icon);
+        GUI.color=Color.white;
+    }
+    void Score(float x,string name,int lives,int points){
+        Tile(x,189,175,100,"",22);
+        text.font=bold;text.wordWrap=false;text.fontSize=21;
+        float top=m.wheel?189:171;
+        GUI.Label(new Rect(x-86,top-16,118,32),name,text);
+        Icon(heart,x+42,top,21,new Color(1,.54f,.43f));
+        GUI.Label(new Rect(x+52,top-16,31,32),lives.ToString(),text);
+        if(!m.wheel){
+            text.fontSize=25;
+            GUI.Label(new Rect(x-84,187,168,41),points+" / 100",text);
+        }
+    }
     Font bold,body,display;
     void RectFill(Rect r,Color color){
         GUI.color=color;GUI.DrawTexture(r,Texture2D.whiteTexture);GUI.color=Color.white;
@@ -180,16 +212,20 @@ public class Tavern : MonoBehaviour {
         if(Tile(89,42,138,52,"Меню",22,true))Pause();
         if(Tile(w-98,42,155,52,mute?"Без звука":"Звук",21,true)){mute=!mute;voice.mute=mute;}
         float a1=Mathf.Min(w*.115f,144);
-        Tile(a1,189,175,100,"ВЫ    ♥ "+m.mine+"\n"+(m.wheel?"":m.me+" / 100"),23);
-        Tile(w-a1,189,175,100,"МЕЛОДИЯ    ♥ "+m.lives+"\n"+(m.wheel?"":m.her+" / 100"),21);
+        Score(a1,"ВЫ",m.mine,m.me);
+        Score(w-a1,"МЕЛОДИЯ",m.lives,m.her);
         if(s==FALL||s==VISIT||s==DRINK&&m.ate&&m.t>.58f){
-            Tile(x,462,400,72,s==VISIT?"БУХАЙ, БЛЯТЬ!":s==DRINK?"МАТЬ ЕБАЛ":m.mogg&&m.t<1.55?"МОГГНУТ":(m.mel?"Мелодия":"Вы")+"   −1 ♥",29);
+            Tile(x,462,400,72,s==VISIT?"БУХАЙ, БЛЯТЬ!":s==DRINK?"МАТЬ ЕБАЛ":m.mogg&&m.t<1.55?"МОГГНУТ":(m.mel?"Мелодия":"Вы")+"   −1 жизнь",29);
             return;
         }
         Tile(w-a1,325,180,90,m.talk,19);
         if(m.wheel){
             int k=s==SPIN?(m.spent+(int)(m.t*15))%6:s==RESULT?m.spent:-1;
-            for(int i=0;i<6;i++)Tile(x+(i-2.5f)*72,441,62,62,i<m.spent?"·":i==k?"✹":"✦",i==k?37:25);
+            for(int i=0;i<6;i++){
+                float sx=x+(i-2.5f)*72;
+                Tile(sx,441,62,62,i<m.spent?"·":"",25);
+                if(i>=m.spent)Icon(star,sx,441,i==k?42:25,i==k?new Color(1,.64f,.16f):Color.white);
+            }
         }else for(int i=0;i<3;i++){
             if(!glasses[i].gameObject.activeSelf||s==FILL)continue;
             Vector3 at=cam.WorldToScreenPoint(glasses[i].position+Vector3.up*.123f);

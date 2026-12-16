@@ -9,7 +9,8 @@ public static class PubBuild {
     public static void Scene() {
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         new GameObject("Midnight").AddComponent<Tavern>();
-        EditorSceneManager.SaveScene(scene, "Assets/Midnight.unity");
+        if(!EditorSceneManager.SaveScene(scene, "Assets/Midnight.unity"))
+            throw new IOException("Could not save Assets/Midnight.unity");
         EditorBuildSettings.scenes = new[]{new EditorBuildSettingsScene("Assets/Midnight.unity", true)};
     }
     [MenuItem("Melody/Build Android")]
