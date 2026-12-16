@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install Blender
         run: sudo apt-get update && sudo apt-get install -y blender xvfb libgl1-mesa-dri python3-numpy
       - name: Check FBX dependency
@@ -45,7 +45,7 @@ jobs:
           xvfb-run -a blender -b output/MelodyBlockout.blend -t 2 --python-exit-code 1 -P /tmp/preview.py
           test -s output/preview.png
           test -s output/MelodyBlockout.fbx
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: melody-blender-preview
           path: output/
