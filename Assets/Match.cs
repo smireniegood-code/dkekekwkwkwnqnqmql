@@ -12,6 +12,19 @@ public class Match {
  public bool campaign;
  public int[] charms=new int[3];
  public int candles, duelWins;
+ public int lures, waters;
+ public bool lureActive, waterActive;
+ public string lastReward="";
+ public string checkpoint(){if(!campaign||state!=EXPLORE)return "";return string.Join(",",new[]{1,lives,candles,coins,experience,charms[0],charms[1],charms[2],restRoom?1:0,secret?1:0});}
+ public bool restore(string data){
+   if(string.IsNullOrEmpty(data))return false;
+   var parts=data.Split(',');if(parts.Length!=10)return false;
+   var a=new int[10];for(int i=0;i<a.Length;i++)if(!int.TryParse(parts[i],out a[i])||a[i]<0)return false;
+   if(a[0]!=1||a[1]<1||a[1]>9||a[2]>2||a[3]>1000000||a[4]>1000000||a[5]>3||a[6]>3||a[7]>3||a[8]>1||a[9]>1)return false;
+   startCampaign();lives=a[1];duelWins=9-lives;candles=a[2];coins=a[3];experience=a[4];for(int i=0;i<3;i++)charms[i]=a[5+i];secret=a[9]!=0;explore(a[8]!=0);return true;
+ }
+ public void lure(){if(campaign&&state==READY&&!paused&&lures>0&&!lureActive){lures--;lureActive=true;talk="Приманка: Мелодия выберет более крепкую из оставшихся рюмок.";}}
+ public void water(){if(campaign&&state==READY&&!paused&&waters>0&&!waterActive){waters--;waterActive=true;talk="Разбавление: следующая рюмка на 5 очков слабее.";}}
  public string explorationText="";
  public bool restRoom;
  public const int EXPLORE=14;
@@ -24,12 +37,12 @@ public class Match {
  public int chapter => 1+Math.Min(2,(9-lives)/3);
  public int playerLimit => campaign?55+Math.Min(35,experience/15)+charms[0]*5:100;
  public int opponentLimit => campaign?35+chapter*10:100;
- public string ruleName => houseRule==1?"Крепкий налив":houseRule==2?"Туман":houseRule==3?"Щедрый стол":"Обычный налив";
- public void startCampaign(){start(false);campaign=true;cools=1;deal(true);}
+ public string ruleName => houseRule==1?"Крепкий налив":houseRule==2?"Туман":houseRule==3?"Щедрый стол":houseRule==4?"Двойные монеты":houseRule==5?"Крепкий характер":houseRule==6?"Лёгкий вечер":"Обычный налив";
+ public void startCampaign(){start(false);campaign=true;cools=1;lures=1;waters=1;deal(true);}
  public void cool(){if(campaign&&state==READY&&!paused&&cools>0&&me>=10){cools--;int reduction=10+charms[1]*5;me=Math.Max(0,me-reduction);talk="Передышка: −"+reduction+" очков.";}}
  public void reroll(){if(campaign&&state==READY&&!paused&&coins>=3){coins-=3;deal(true);}}
- void earn(int value){if(!campaign)return;experience+=value;coins+=1+value/10+charms[2];if(value<=10)looks=Math.Min(5,looks+1);else if(value<=20)swaps=Math.Min(5,swaps+1);else cools=Math.Min(5,cools+1);}
- void advanceRule(){if(!campaign)return;opponentDrinks++;if(opponentDrinks%3==0)houseRule=1+(houseRule%3);}
+ void earn(int value){if(!campaign)return;experience+=value;coins+=(1+value/10+charms[2])*(houseRule==4?2:1);if(value<=10){looks=Math.Min(5,looks+1);lastReward="Взгляд";}else if(value<=15){waters=Math.Min(5,waters+1);lastReward="Разбавление";}else if(value<=20){swaps=Math.Min(5,swaps+1);lastReward="Замена";}else if(value<=25){lures=Math.Min(5,lures+1);lastReward="Приманка";}else{cools=Math.Min(5,cools+1);lastReward="Передышка";}rewardVersion++;}
+ void advanceRule(){if(!campaign)return;opponentDrinks++;if(opponentDrinks%3==0)houseRule=1+(houseRule%6);}
 
  public Match(){for(int i=0;i<lastLine.Length;i++)lastLine[i]=-1;}
  public const int MENU=0,FILL=1,READY=2,LIFT=3,PICK=4,DRINK=5,REACT=6,VISIT=7,FALL=8,SPIN=9,RESULT=10,END=11,CREDITS=12,RECAP=13;
@@ -47,17 +60,17 @@ public string[][] endings= {new string[]{"Вечный посетитель", "�
   public void go(int s){state=s;t=0;}
   public void home(){paused=false;play(-1);go(MENU);}
   public void start(bool r){
-   play(-1);campaign=false;candles=2;duelWins=0;restRoom=false;explorationText="";Array.Clear(charms,0,charms.Length);coins=cools=opponentDrinks=houseRule=experience=0;wheel=r;secret=paused=peek=ate=mel=passed=hit=mogg=false;
+   play(-1);campaign=false;lures=waters=0;lureActive=waterActive=false;lastReward="";candles=2;duelWins=0;restRoom=false;explorationText="";Array.Clear(charms,0,charms.Length);coins=cools=opponentDrinks=houseRule=experience=0;wheel=r;secret=paused=peek=ate=mel=passed=hit=mogg=false;
    lives=9;mine=1;round=0;chosen=other=spent=mark=remaining=ending=beat=0;
    rewardVersion=rewardCards=0;talk="";Array.Clear(known,0,known.Length);Array.Clear(v,0,v.Length);
    reset();
   }
-  public void reset(){looks=1;swaps=me=her=0;ate=hit=mogg=false;remaining=0;opponentDrinks=houseRule=0;if(campaign)cools=1;deal(false);}
+  public void reset(){looks=1;swaps=me=her=0;ate=hit=mogg=false;remaining=0;opponentDrinks=houseRule=0;if(campaign){cools=lures=waters=1;lureActive=waterActive=false;}deal(false);}
   public void deal(bool replace){
    peek=false;if(!replace)round++;
    if(wheel){spent=0;mark=rng.Next(6);passed=false;go(READY);say(6);return;}
    Array.Clear(known,0,3);
-   if(campaign){v[0]=5+5*rng.Next(2);v[1]=10+5*rng.Next(3);v[2]=20+5*rng.Next(3);if(houseRule==1)v[2]+=10;if(houseRule==3)v[0]=0;}
+   if(campaign){v[0]=5+5*rng.Next(2);v[1]=10+5*rng.Next(3);v[2]=20+5*rng.Next(3);if(houseRule==1)v[2]+=10;if(houseRule==3)v[0]=0;if(houseRule==5)v[1]+=5;if(houseRule==6){v[1]=Math.Max(0,v[1]-5);v[2]=Math.Max(0,v[2]-5);}}
    else{v[0]=5+5*rng.Next(3);v[1]=20+5*rng.Next(2);v[2]=30+5*rng.Next(3);}
    for(int i=2;i>0;i--){int j=rng.Next(i+1),a=v[i];v[i]=v[j];v[j]=a;}
    go(FILL);say(replace?11:round==1?0:1);
@@ -75,7 +88,7 @@ public string[][] endings= {new string[]{"Вечный посетитель", "�
    switch(state){
     case FILL:if(t>.36+3*pourTime())go(READY);break;
     case LIFT:if(t>1.05){
-     int old=me;me+=v[chosen];earn(v[chosen]);if(me>=playerLimit){lose(false);break;}
+     int old=me;int strength=v[chosen];me+=Math.Max(0,strength-(waterActive?5:0));waterActive=false;earn(strength);if(me>=playerLimit){lose(false);break;}
      rewardCards=0;
      if(!campaign){for(int n=30;n<=60;n+=30)if(old<n&&me>=n){looks++;swaps++;rewardCards++;}
      if(rewardCards>0)rewardVersion++;}
@@ -107,7 +120,7 @@ public string[][] endings= {new string[]{"Вечный посетитель", "�
  public void choose(int i){
     if(wheel||state!=READY||paused||i<0||i>=v.Length)return;
     if(peek){if(looks>0&&!known[i]){known[i]=true;looks--;peek=false;say(10);}}
-    else{chosen=i;other=(i+1+rng.Next(2))%3;known[i]=true;go(LIFT);}
+    else{chosen=i;other=(i+1+rng.Next(2))%3;if(lureActive){int a=(i+1)%3,b=(i+2)%3;other=v[a]>=v[b]?a:b;lureActive=false;}known[i]=true;go(LIFT);}
  }
  public void card(bool right){
     if(state!=READY||paused)return;

@@ -18,6 +18,8 @@ public class Tavern : MonoBehaviour {
     bool showHelp;
     TavernWalk walk;
     bool wasExploring;
+    string savedCheckpoint;
+    float fade;
     int frame=-1;
     float focus;
     Material Mat(Color color,int order,float gloss=0){
@@ -62,6 +64,7 @@ public class Tavern : MonoBehaviour {
         totalMatches=PlayerPrefs.GetInt("melody.matches",0);
         wins=PlayerPrefs.GetInt("melody.wins",0);
         unlocked=PlayerPrefs.GetInt("melody.endings",0);
+        savedCheckpoint=PlayerPrefs.GetString("melody.checkpoint","");
         cam=gameObject.AddComponent<Camera>();cam.fieldOfView=36;cam.nearClipPlane=.05f;
         gameObject.AddComponent<AudioListener>();voice=gameObject.AddComponent<AudioSource>();
         voice.mute=mute;
@@ -105,18 +108,20 @@ public class Tavern : MonoBehaviour {
         if(m.rewardVersion!=seenReward){seenReward=m.rewardVersion;rewardTime=2.8f;}
         rewardTime=Mathf.Max(0,rewardTime-dt);
         if(m.finished&&!resultRecorded){
-            resultRecorded=true;totalMatches++;if(m.lives==0)wins++;
+            resultRecorded=true;if(m.campaign){savedCheckpoint="";PlayerPrefs.DeleteKey("melody.checkpoint");}totalMatches++;if(m.lives==0)wins++;
             unlocked|=1<<m.ending;
             PlayerPrefs.SetInt("melody.matches",totalMatches);PlayerPrefs.SetInt("melody.wins",wins);
             PlayerPrefs.SetInt("melody.endings",unlocked);PlayerPrefs.Save();
         }
         bool exploring=m.state==EXPLORE;
         if(exploring!=wasExploring){
+            fade=1;
             wasExploring=exploring;room.gameObject.SetActive(!exploring);actor.gameObject.SetActive(!exploring);
             walk.SetActive(exploring,m.restRoom);cam.fieldOfView=exploring?65:36;
             if(exploring)foreach(var g in glasses)g.gameObject.SetActive(false);
         }
-        if(exploring){walk.Tick(cam,dt);return;}
+        fade=Mathf.Max(0,fade-dt*1.6f);
+        if(exploring){string checkpoint=m.checkpoint();if(checkpoint!=savedCheckpoint){savedCheckpoint=checkpoint;PlayerPrefs.SetString("melody.checkpoint",checkpoint);PlayerPrefs.Save();}walk.Tick(cam,dt);return;}
         float t=m.t;
         int s=m.state,n=t%5>4.78f?1:t%5>3?2:0;
         bool table=s>=FILL&&s<=REACT&&!m.wheel;
@@ -156,8 +161,9 @@ public class Tavern : MonoBehaviour {
     }
     void Begin(bool wheel){
         seenReward=0;rewardTime=0;resultRecorded=false;showHelp=false;focus=0;
-        if(wheel)m.start(true);else m.startCampaign();
+        if(wheel)m.start(true);else{savedCheckpoint="";PlayerPrefs.DeleteKey("melody.checkpoint");PlayerPrefs.Save();m.startCampaign();}
     }
+    void ContinueCampaign(){seenReward=0;rewardTime=0;resultRecorded=false;showHelp=false;focus=0;if(!m.restore(savedCheckpoint)){savedCheckpoint="";PlayerPrefs.DeleteKey("melody.checkpoint");PlayerPrefs.Save();}}
     void Pause(){m.paused=!m.paused;if(m.paused)voice.Pause();else voice.UnPause();}
     void OnApplicationPause(bool paused){if(paused&&voice!=null&&m.state>MENU&&m.state!=RECAP&&!m.paused)Pause();}
     void OnApplicationFocus(bool focused){if(!focused&&voice!=null&&m.state>MENU&&m.state!=RECAP&&!m.paused)Pause();}
@@ -226,7 +232,7 @@ public class Tavern : MonoBehaviour {
         int s=m.state;
         if(s==MENU){
             float a=w*.26f;
-            Tile(a,159,350,96,"Мелодия",56);
+            Tile(a,106,350,86,"Мелодия",56);
             if(showHelp){
                 RectFill(new Rect(0,0,w,600),new Color(0,0,0,.78f));
                 Tile(x,94,620,72,"Правила таверны",34);
@@ -235,10 +241,11 @@ public class Tavern : MonoBehaviour {
                 if(Tile(x,520,320,58,"Назад",24,true))showHelp=false;
                 return;
             }
-            if(Tile(a,257,330,68,"Кампания таверны",27,true))Begin(false);
-            if(Tile(a,337,330,68,"Русская рулетка",27,true))Begin(true);
-            if(Tile(a,408,330,54,"Как играть",23,true))showHelp=true;
-            Tile(a,475,350,55,"Партий: "+totalMatches+"  ·  Побед: "+wins+"  ·  Финалы: "+EndingCount()+"/5",19);
+            if(!string.IsNullOrEmpty(savedCheckpoint)&&Tile(a,194,330,60,"Продолжить кампанию",24,true))ContinueCampaign();
+            if(Tile(a,262,330,60,"Новая кампания",25,true))Begin(false);
+            if(Tile(a,330,330,60,"Русская рулетка",25,true))Begin(true);
+            if(Tile(a,398,330,54,"Как играть",23,true))showHelp=true;
+            Tile(a,465,350,55,"Партий: "+totalMatches+"  ·  Побед: "+wins+"  ·  Финалы: "+EndingCount()+"/5",19);
             if(Tile(a,543,290,50,"Канал разработчика",19,true))Application.OpenURL("https://t.me/plugkids");
             return;
         }
@@ -263,7 +270,7 @@ public class Tavern : MonoBehaviour {
                 if(Tile(x,482,310,56,m.charms[near]>=3?"Максимум":"Улучшить · "+m.charmCost(near),21,m.charms[near]<3&&m.coins>=m.charmCost(near)))m.buyCharm(near);
             }else Tile(x,475,350,55,"Подойдите к светящемуся талисману",19);
             Tile(x,562,Mathf.Min(560,w-380),44,"Слева движение · справа обзор",18);
-            walk.DrawControls(w);return;
+            walk.DrawControls(w);if(fade>0)RectFill(new Rect(0,0,w,600),new Color(0,0,0,fade));return;
         }
         if(m.finished){
             Tile(x,515,660,100,s==CREDITS?"Мелодия • @ko3aky\nГолос • Екатерина · ElevenLabs":m.sceneLines[m.ending][m.t<3.65?0:1],23);
@@ -299,10 +306,15 @@ public class Tavern : MonoBehaviour {
             if(Tile(x-105,112,198,52,"Передышка ×"+m.cools,19,s==READY&&m.cools>0&&m.me>=10))m.cool();
             if(Tile(x+105,112,198,52,"Новый налив · 3",19,s==READY&&m.coins>=3))m.reroll();
         }
-        if(rewardTime>0&&!m.wheel)Tile(x,74,360,62,"БОНУС: +"+m.rewardCards+" взгляд  ·  +"+m.rewardCards+" замена",21);
+        if(m.campaign){
+            if(Tile(x-105,171,198,48,(m.lureActive?"Приманка готова":"Приманка ×"+m.lures),18,s==READY&&m.lures>0&&!m.lureActive))m.lure();
+            if(Tile(x+105,171,198,48,(m.waterActive?"Разбавление готово":"Разбавить ×"+m.waters),18,s==READY&&m.waters>0&&!m.waterActive))m.water();
+        }
+        if(rewardTime>0&&!m.wheel)Tile(x,238,310,48,m.campaign?"НОВАЯ КАРТА: "+m.lastReward:"БОНУС: +"+m.rewardCards+" взгляд / замена",19);
         if(Tile(130,551,220,62,m.wheel?"Испытать удачу":m.peek?"Отмена":"Взгляд  ×"+m.looks,21,s==READY&&(m.wheel||m.looks>0&&(!m.campaign||m.me>=(m.houseRule==2?15:5)))))m.card(false);
         if(Tile(w-130,551,220,62,m.wheel?"Передать":"Замена  ×"+m.swaps,21,s==READY&&(m.wheel?!m.passed:m.swaps>0)))m.card(true);
         var sorted=(int[])m.v.Clone();System.Array.Sort(sorted);
         Tile(x,551,Mathf.Min(336,w-500),58,m.wheel?"Одна метка из "+(6-m.spent):"Раунд "+m.round+"    ·    "+string.Join(" / ",sorted),19);
+        if(fade>0)RectFill(new Rect(0,0,w,600),new Color(0,0,0,fade));
     }
 }

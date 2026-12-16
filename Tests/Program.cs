@@ -37,6 +37,8 @@ class Program {
         camp.coins=40;Check(camp.buyCharm(0)&&camp.charms[0]==1&&camp.coins==28,"charm purchase");
         Check(!camp.buyCharm(-1),"invalid charm");camp.returnToTable();Check(camp.state==FILL&&camp.round==1&&camp.charms[0]==1,"return from exploration");
         camp.lose(false);camp.t=6;camp.update();Check(camp.state==EXPLORE&&camp.restRoom&&camp.candles==1&&camp.mine==1,"candle retry");
+        string checkpoint=camp.checkpoint();var restored=new Match();Check(restored.restore(checkpoint)&&restored.state==EXPLORE&&restored.restRoom&&restored.charms[0]==1&&restored.candles==1,"checkpoint roundtrip");
+        Check(!restored.restore("1,-1,0,0,0,0,0,0,0,0"),"invalid checkpoint");restored.returnToTable();restored.t=4;restored.update();restored.v[0]=10;restored.v[1]=15;restored.v[2]=25;restored.water();restored.lure();restored.choose(0);Check(restored.other==2,"lure selects high glass");restored.t=2;restored.update();Check(restored.me==5&&!restored.waterActive,"dilution");
         for(int n=0;n<100;n++){
             var c=new Match{rng=new Random(n)};c.startCampaign();
             for(int i=0;i<20000&&c.state!=RECAP;i++){

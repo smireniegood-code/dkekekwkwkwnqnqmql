@@ -12,7 +12,7 @@ public sealed class TavernWalk {
     Material wood,wall,trim,floor,red,blue,gold;
     int moveFinger=-1,lookFinger=-1;
     Vector2 origin,stick;
-    Material Paint(Color c){var m=new Material(Shader.Find("Unlit/Color"));m.color=c;return m;}
+    Material Paint(Color c){var m=new Material(Resources.Load<Shader>("HallOpaque"));m.color=c;return m;}
     Transform Block(string name,Vector3 p,Vector3 scale,Material material,bool obstacle=false,PrimitiveType type=PrimitiveType.Cube){
         var o=GameObject.CreatePrimitive(type);o.name=name;o.transform.SetParent(root.transform,false);
         o.transform.localPosition=p;o.transform.localScale=scale;o.GetComponent<Renderer>().sharedMaterial=material;
