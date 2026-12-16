@@ -74,6 +74,21 @@ def main():
         part("Hair lock",(sign*.17,.045,.85),(.065,.09,.26),hair,{"Head":1})
         part("Eye",(sign*.075,-.145,1.01),(.052,.024,.036),eye,{"Head":1})
         part("Pupil",(sign*.075,-.165,1.01),(.018,.012,.027),dark,{"Head":1})
+    # Layered facial geometry; original stylized prototype.
+    white = material("Sclera", (.92,.86,.81))
+    lip = material("Lip", (.46,.13,.16))
+    trim = material("Cloth trim", (.55,.32,.12))
+    for sign in (-1,1):
+        part("Ear",(sign*.177,-.005,.98),(.035,.045,.065),skin,{"Head":1})
+        part("Sclera",(sign*.075,-.141,1.01),(.057,.025,.039),white,{"Head":1})
+        part("Brow",(sign*.075,-.143,1.067),(.052,.012,.009),hair,{"Head":1},(0,sign*.14,0))
+        part("Eye glint",(sign*.075-.006,-.177,1.021),(.006,.004,.008),white,{"Head":1})
+        for i in range(3):
+            part("Layered hair lock",(sign*(.105+i*.028),-.065+i*.025,1.075-i*.035),
+                 (.038,.047,.115),hair,{"Head":1},(0,sign*(.35+i*.12),0))
+        part("Collar trim",(sign*.065,-.115,.713),(.025,.018,.105),trim,{"Chest":1},(0,sign*.55,0))
+    part("Nose",(0,-.153,.963),(.025,.035,.035),skin,{"Head":1})
+    part("Lower lip",(0,-.155,.893),(.039,.015,.009),lip,{"Head":1})
     mouth=part("Mouth",(0,-.15,.905),(.045,.018,.012),dark,{"Head":1})
     mouth.shape_key_add(name="Basis")
     smile=mouth.shape_key_add(name="Smile")
