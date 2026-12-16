@@ -13,6 +13,19 @@ public static class PubBuild {
             throw new IOException("Could not save Assets/Midnight.unity");
         EditorBuildSettings.scenes = new[]{new EditorBuildSettingsScene("Assets/Midnight.unity", true)};
     }
+    [MenuItem("Melody/Build Linux preview")]
+    public static void Preview() {
+        Scene();
+        Directory.CreateDirectory("build/StandaloneLinux64");
+        PlayerSettings.productName="Melody Preview";
+        PlayerSettings.defaultScreenWidth=1280;
+        PlayerSettings.defaultScreenHeight=720;
+        PlayerSettings.fullScreenMode=FullScreenMode.Windowed;
+        PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneLinux64,false);
+        PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneLinux64,new[]{UnityEngine.Rendering.GraphicsDeviceType.OpenGLCore});
+        var report=BuildPipeline.BuildPlayer(new[]{"Assets/Midnight.unity"},"build/StandaloneLinux64/Melody.x86_64",BuildTarget.StandaloneLinux64,BuildOptions.None);
+        if(report.summary.result!=BuildResult.Succeeded)throw new System.Exception("Linux preview build failed");
+    }
     [MenuItem("Melody/Build Android")]
     public static void Android() {
         Scene();

@@ -90,6 +90,46 @@ public class Tavern : MonoBehaviour {
             liquid[i]=Turn(g,"Honey",drink,.077f,0,.098f,.155f,0,.155f);
             liquid[i].localPosition=Vector3.up*.039f;
         }
+        StartPreviewIfRequested();
+    }
+    void StartPreviewIfRequested(){
+        var args=System.Environment.GetCommandLineArgs();
+        for(int i=0;i+1<args.Length;i++)if(args[i]=="-melodyScreenshots"){
+            voice.mute=true;
+            StartCoroutine(PreviewScreenshots(args[i+1]));
+            break;
+        }
+    }
+    System.Collections.IEnumerator CaptureFrame(string directory,string name){
+        yield return new WaitForSecondsRealtime(1.0f);
+        yield return new WaitForEndOfFrame();
+        string path=System.IO.Path.Combine(directory,name+".png");
+        var image=new Texture2D(Screen.width,Screen.height,TextureFormat.RGB24,false);
+        image.ReadPixels(new Rect(0,0,Screen.width,Screen.height),0,0);
+        image.Apply();
+        System.IO.File.WriteAllBytes(path,image.EncodeToPNG());
+        Destroy(image);
+        Debug.Log("Captured "+path);
+    }
+    System.Collections.IEnumerator PreviewScreenshots(string directory){
+        System.IO.Directory.CreateDirectory(directory);
+        yield return CaptureFrame(directory,"01-menu");
+        seenReward=0;rewardTime=0;resultRecorded=false;
+        m.rng=new System.Random(42);
+        m.startCampaign();
+        // Wait for the real animated deal to finish.
+        float deadline=Time.realtimeSinceStartup+15;
+        while(m.state!=READY&&Time.realtimeSinceStartup<deadline)yield return null;
+        if(m.state!=READY){Debug.LogError("Preview did not reach ready state");Application.Quit(2);yield break;}
+        yield return CaptureFrame(directory,"02-duel");
+        m.me=15;m.card(false);m.choose(0);
+        yield return CaptureFrame(directory,"03-revealed-card");
+        // Stage a successful duel to demonstrate the actual exploration scene.
+        m.lose(true);m.t=6;m.update();
+        if(m.state!=EXPLORE){Debug.LogError("Preview did not reach hall");Application.Quit(3);yield break;}
+        yield return new WaitForSecondsRealtime(2);
+        yield return CaptureFrame(directory,"04-hall");
+        Application.Quit(0);
     }
     void Pose(int n){
         if(frame==n)return;frame=n;

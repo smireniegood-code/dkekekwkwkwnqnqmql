@@ -1,0 +1,72 @@
+name: Melody Screenshots
+on:
+  workflow_dispatch:
+  push:
+    branches: [melody/playable-polish]
+    paths:
+      - '.github/workflows/screenshots.yml'
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check Unity Personal activation
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          missing=0
+          for name in UNITY_LICENSE UNITY_EMAIL UNITY_PASSWORD; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing Actions secret $name"
+              missing=1
+            fi
+          done
+          exit "$missing"
+      - name: Build Linux preview
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: 2022.3.62f1
+          targetPlatform: StandaloneLinux64
+          buildMethod: PubBuild.Preview
+          allowDirtyBuild: true
+      - name: Run real game under virtual display
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          SDL_AUDIODRIVER: dummy
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri libgl1 libglu1-mesa libgtk-3-0t64
+          mkdir -p "$GITHUB_WORKSPACE/screenshots"
+          chmod +x build/StandaloneLinux64/Melody.x86_64
+          timeout 90s xvfb-run -a -s '-screen 0 1280x720x24' \
+            ./build/StandaloneLinux64/Melody.x86_64 \
+            -screen-fullscreen 0 -screen-width 1280 -screen-height 720 -force-glcore \
+            -logFile "$GITHUB_WORKSPACE/preview.log" \
+            -melodyScreenshots "$GITHUB_WORKSPACE/screenshots"
+          python3 - <<'PY'
+          import pathlib, struct
+          for name in ('01-menu','02-duel','03-revealed-card','04-hall'):
+              p = pathlib.Path('screenshots') / (name + '.png')
+              data = p.read_bytes()
+              assert data[:8] == b'\x89PNG\r\n\x1a\n', p
+              width, height = struct.unpack('>II', data[16:24])
+              assert width >= 1000 and height >= 600, (p, width, height)
+              print(p, width, height)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Melody-Screenshots
+          path: |
+            screenshots/*.png
+            preview.log
+          if-no-files-found: warn
