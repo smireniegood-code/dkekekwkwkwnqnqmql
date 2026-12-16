@@ -95,7 +95,7 @@ public class Tavern : MonoBehaviour {
     void Update(){
         if(Input.GetKeyDown(KeyCode.Escape)){
             if(m.state==MENU){if(showHelp)showHelp=false;else Application.Quit();}
-            else if(m.state>=END)m.home();else Pause();
+            else if(m.paused)Pause();else if(m.state>=END)m.home();else Pause();
         }
         if(m.paused)return;
         float dt=Mathf.Min(.1f,Time.deltaTime);m.t+=dt;m.update();
@@ -146,7 +146,7 @@ public class Tavern : MonoBehaviour {
     }
     void Begin(bool wheel){
         seenReward=0;rewardTime=0;resultRecorded=false;showHelp=false;focus=0;
-        m.start(wheel);
+        if(wheel)m.start(true);else m.startCampaign();
     }
     void Pause(){m.paused=!m.paused;if(m.paused)voice.Pause();else voice.UnPause();}
     void OnApplicationPause(bool paused){if(paused&&voice!=null&&m.state>MENU&&m.state<RECAP&&!m.paused)Pause();}
@@ -182,7 +182,7 @@ public class Tavern : MonoBehaviour {
         GUI.Label(new Rect(x+52,top-16,31,32),lives.ToString(),text);
         if(!m.wheel){
             text.fontSize=25;
-            GUI.Label(new Rect(x-84,187,168,41),points+" / 100",text);
+            GUI.Label(new Rect(x-84,187,168,41),points+" / "+(name=="ВЫ"?m.playerLimit:m.opponentLimit),text);
         }
     }
     Font bold,body,display;
@@ -220,12 +220,12 @@ public class Tavern : MonoBehaviour {
             if(showHelp){
                 RectFill(new Rect(0,0,w,600),new Color(0,0,0,.78f));
                 Tile(x,94,620,72,"Правила таверны",34);
-                Tile(x,217,Mathf.Min(740,w-80),145,"Дуэль: выбери одну из трёх скрытых рюмок. При 100 очках теряешь сердце. Взгляд открывает значение; замена раздаёт новые рюмки. На 30 и 60 очках выдаются обе карты.",23);
+                Tile(x,217,Mathf.Min(740,w-80),145,"Кампания: выбери одну из трёх рюмок. Не достигай своего предела. За каждый глоток получаешь карту и монеты. Три победы открывают следующую главу; правила меняются после трёх глотков Мелодии.",23);
                 Tile(x,382,Mathf.Min(740,w-80),140,"Звёзды: одна из шести скрывает метку. Испытай удачу или один раз за ряд передай ход Мелодии. Выиграй, сохранив своё сердце.",23);
                 if(Tile(x,520,320,58,"Назад",24,true))showHelp=false;
                 return;
             }
-            if(Tile(a,257,330,68,"Дуэль на рюмках",27,true))Begin(false);
+            if(Tile(a,257,330,68,"Кампания таверны",27,true))Begin(false);
             if(Tile(a,337,330,68,"Русская рулетка",27,true))Begin(true);
             if(Tile(a,408,330,54,"Как играть",23,true))showHelp=true;
             Tile(a,475,350,55,"Партий: "+totalMatches+"  ·  Побед: "+wins+"  ·  Финалы: "+EndingCount()+"/5",19);
@@ -237,7 +237,7 @@ public class Tavern : MonoBehaviour {
             Tile(x,144,560,76,m.paused?"Пауза":m.endings[m.ending][0],32);
             Tile(x,248,560,120,!m.paused?m.endings[m.ending][1]:m.wheel?
                 "Одна из шести звёзд отнимает жизнь. Передать ход можно один раз за ряд.":
-                "При 100 очках сгорает сердце. Взгляд открывает рюмку, замена меняет все три. На 30 и 60 очках вы получаете обе карты.",21);
+                "Не достигайте своего предела. Взгляд открывает рюмку, замена меняет три. Передышка снижает очки; монеты позволяют обновить стол.",21);
             if(m.paused&&Tile(x,354,320,58,"Продолжить",22,true))Pause();
             if(Tile(x,424,320,58,"Ещё партию",22,true))Begin(m.wheel);
             if(Tile(x,494,320,58,"К режимам",22,true))m.home();
@@ -272,8 +272,13 @@ public class Tavern : MonoBehaviour {
             if(s==READY&&GUI.Button(r,GUIContent.none,GUIStyle.none))m.choose(i);
             Tile(r.center.x,r.center.y,53,36,m.known[i]?"+"+m.v[i]:"?",22);
         }
+        if(m.campaign){
+            Tile(x,44,Mathf.Min(440,w-380),56,"Глава "+m.chapter+"/3  ·  Монеты "+m.coins+"  ·  "+m.ruleName,19);
+            if(Tile(x-105,112,198,52,"Передышка ×"+m.cools,19,s==READY&&m.cools>0&&m.me>=10))m.cool();
+            if(Tile(x+105,112,198,52,"Новый налив · 3",19,s==READY&&m.coins>=3))m.reroll();
+        }
         if(rewardTime>0&&!m.wheel)Tile(x,74,360,62,"БОНУС: +"+m.rewardCards+" взгляд  ·  +"+m.rewardCards+" замена",21);
-        if(Tile(130,551,220,62,m.wheel?"Испытать удачу":m.peek?"Отмена":"Взгляд  ×"+m.looks,21,s==READY&&(m.wheel||m.looks>0)))m.card(false);
+        if(Tile(130,551,220,62,m.wheel?"Испытать удачу":m.peek?"Отмена":"Взгляд  ×"+m.looks,21,s==READY&&(m.wheel||m.looks>0&&(!m.campaign||m.me>=(m.houseRule==2?15:5)))))m.card(false);
         if(Tile(w-130,551,220,62,m.wheel?"Передать":"Замена  ×"+m.swaps,21,s==READY&&(m.wheel?!m.passed:m.swaps>0)))m.card(true);
         var sorted=(int[])m.v.Clone();System.Array.Sort(sorted);
         Tile(x,551,Mathf.Min(336,w-500),58,m.wheel?"Одна метка из "+(6-m.spent):"Раунд "+m.round+"    ·    "+string.Join(" / ",sorted),19);

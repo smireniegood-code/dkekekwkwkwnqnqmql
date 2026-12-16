@@ -27,6 +27,20 @@ class Program {
         Check(test.rewardVersion==1&&test.rewardCards==2,"threshold notification");
         test.ate=test.hit=test.mogg=true;test.start(true);
         Check(!test.ate&&!test.hit&&!test.mogg&&!test.paused&&test.rewardVersion==0&&test.rewardCards==0&&test.round==1,"clean restart");
+        var camp=new Match{rng=new Random(123)};camp.startCampaign();camp.t=4;camp.update();
+        Check(camp.campaign&&camp.chapter==1&&camp.cools==1&&camp.state==READY,"campaign initial state");
+        camp.me=20;camp.cool();Check(camp.me==10&&camp.cools==0,"cool card");
+        camp.coins=3;camp.reroll();Check(camp.coins==0&&camp.state==FILL&&camp.round==1,"paid reroll");
+        camp.t=4;camp.update();camp.v[0]=10;camp.choose(0);camp.t=2;camp.update();Check(camp.experience==10&&camp.coins==2&&camp.looks==2,"earn card and coins");
+        camp.go(REACT);camp.her=0;camp.opponentDrinks=2;camp.t=2;camp.update();Check(camp.houseRule==1&&camp.state==FILL,"third opponent drink changes rule");
+        for(int n=0;n<100;n++){
+            var c=new Match{rng=new Random(n)};c.startCampaign();
+            for(int i=0;i<20000&&c.state!=RECAP;i++){
+                if(c.state==READY){if(c.me>=20)c.cool();c.choose(i%3);}
+                c.t+=.1f;c.update();Check(c.coins>=0&&c.chapter>=1&&c.chapter<=3,"campaign bounds");
+            }
+            Check(c.state==RECAP,"campaign terminates "+n);
+        }
         int clips=0;
         test.play=id=>{if(id==41)clips++;};
         test.go(DRINK);test.ate=true;test.beat=0;

@@ -9,6 +9,18 @@ public class Match {
  public string talk="";
  public float t;
  public int rewardVersion, rewardCards;
+ public bool campaign;
+ public int coins, cools, opponentDrinks, houseRule, experience;
+ public int chapter => 1+Math.Min(2,(9-lives)/3);
+ public int playerLimit => campaign?55+Math.Min(35,experience/15):100;
+ public int opponentLimit => campaign?35+chapter*10:100;
+ public string ruleName => houseRule==1?"Крепкий налив":houseRule==2?"Туман":houseRule==3?"Щедрый стол":"Обычный налив";
+ public void startCampaign(){start(false);campaign=true;cools=1;deal(true);}
+ public void cool(){if(campaign&&state==READY&&!paused&&cools>0&&me>=10){cools--;me=Math.Max(0,me-10);talk="Передышка: −10 очков.";}}
+ public void reroll(){if(campaign&&state==READY&&!paused&&coins>=3){coins-=3;deal(true);}}
+ void earn(int value){if(!campaign)return;experience+=value;coins+=1+value/10;if(value<=10)looks=Math.Min(5,looks+1);else if(value<=20)swaps=Math.Min(5,swaps+1);else cools=Math.Min(5,cools+1);}
+ void advanceRule(){if(!campaign)return;opponentDrinks++;if(opponentDrinks%3==0)houseRule=1+(houseRule%3);}
+
  public Match(){for(int i=0;i<lastLine.Length;i++)lastLine[i]=-1;}
  public const int MENU=0,FILL=1,READY=2,LIFT=3,PICK=4,DRINK=5,REACT=6,VISIT=7,FALL=8,SPIN=9,RESULT=10,END=11,CREDITS=12,RECAP=13;
 
@@ -25,17 +37,18 @@ public string[][] endings= {new string[]{"Вечный посетитель", "�
   public void go(int s){state=s;t=0;}
   public void home(){paused=false;play(-1);go(MENU);}
   public void start(bool r){
-   play(-1);wheel=r;secret=paused=peek=ate=mel=passed=hit=mogg=false;
+   play(-1);campaign=false;coins=cools=opponentDrinks=houseRule=experience=0;wheel=r;secret=paused=peek=ate=mel=passed=hit=mogg=false;
    lives=9;mine=1;round=0;chosen=other=spent=mark=remaining=ending=beat=0;
    rewardVersion=rewardCards=0;talk="";Array.Clear(known,0,known.Length);Array.Clear(v,0,v.Length);
    reset();
   }
-  public void reset(){looks=1;swaps=me=her=0;ate=hit=mogg=false;remaining=0;deal(false);}
+  public void reset(){looks=1;swaps=me=her=0;ate=hit=mogg=false;remaining=0;opponentDrinks=houseRule=0;if(campaign)cools=1;deal(false);}
   public void deal(bool replace){
    peek=false;if(!replace)round++;
    if(wheel){spent=0;mark=rng.Next(6);passed=false;go(READY);say(6);return;}
    Array.Clear(known,0,3);
-   v[0]=5+5*rng.Next(3);v[1]=20+5*rng.Next(2);v[2]=30+5*rng.Next(3);
+   if(campaign){v[0]=5+5*rng.Next(2);v[1]=10+5*rng.Next(3);v[2]=20+5*rng.Next(3);if(houseRule==1)v[2]+=10;if(houseRule==3)v[0]=0;}
+   else{v[0]=5+5*rng.Next(3);v[1]=20+5*rng.Next(2);v[2]=30+5*rng.Next(3);}
    for(int i=2;i>0;i--){int j=rng.Next(i+1),a=v[i];v[i]=v[j];v[j]=a;}
    go(FILL);say(replace?11:round==1?0:1);
   }
@@ -52,10 +65,10 @@ public string[][] endings= {new string[]{"Вечный посетитель", "�
    switch(state){
     case FILL:if(t>.36+3*pourTime())go(READY);break;
     case LIFT:if(t>1.05){
-     int old=me;me+=v[chosen];if(me>=100){lose(false);break;}
+     int old=me;me+=v[chosen];earn(v[chosen]);if(me>=playerLimit){lose(false);break;}
      rewardCards=0;
-     for(int n=30;n<=60;n+=30)if(old<n&&me>=n){looks++;swaps++;rewardCards++;}
-     if(rewardCards>0)rewardVersion++;
+     if(!campaign){for(int n=30;n<=60;n+=30)if(old<n&&me>=n){looks++;swaps++;rewardCards++;}
+     if(rewardCards>0)rewardVersion++;}
      go(PICK);known[other]=true;say(2);
     }break;
     case PICK:if(t>1.65){
@@ -64,7 +77,7 @@ public string[][] endings= {new string[]{"Вечный посетитель", "�
     }break;
     case VISIT:if(t>2.65)go(DRINK);break;
     case DRINK:if(ate&&t>.58&&beat==0){play(41);beat=1;}if(t>2.52){her+=v[other];go(REACT);if(ate)talk="М-м-м…";else say(v[other]>=30?3:4);}break;
-    case REACT:if(t>1.85){if(her>=100)lose(true);else deal(false);}break;
+    case REACT:if(t>1.85){if(her>=opponentLimit)lose(true);else{advanceRule();deal(false);if(campaign&&opponentDrinks%3==0)talk="Новое правило: "+ruleName;}}break;
     case SPIN:if(t>(mel?.96:1.75)){hit=spent==mark;go(RESULT);if(hit){if(mel)say(5);else talk="Минус сердечко!";}else say(7);}break;
     case RESULT:if(t>1.63){
      if(hit)lose(mel);
@@ -89,6 +102,6 @@ public string[][] endings= {new string[]{"Вечный посетитель", "�
     if(state!=READY||paused)return;
     if(wheel){if(!right||!passed){passed|=right;remaining=right?0:2;spin(right);}}
     else if(right&&swaps>0){swaps--;deal(true);}
-    else if(!right&&looks>0)peek=!peek;
+    else if(!right&&looks>0&&(!campaign||me>=(houseRule==2?15:5)))peek=!peek;
  }
 }
