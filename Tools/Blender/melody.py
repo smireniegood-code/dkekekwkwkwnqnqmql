@@ -18,11 +18,11 @@ def main():
         m.use_nodes = True
         m.node_tree.nodes.get("Principled BSDF").inputs["Base Color"].default_value = (*rgb, 1)
         return m
-    skin = material("Skin", (.72,.42,.34))
-    cloth = material("Cloth", (.08,.035,.12))
-    hair = material("Hair", (.19,.045,.09))
-    eye = material("Eye", (.9,.66,.23))
-    dark = material("Pupil", (.025,.015,.035))
+    skin = material("Skin", (.92,.86,.84))
+    cloth = material("Cloth", (.018,.026,.055))
+    hair = material("Hair", (.012,.065,.8))
+    eye = material("Eye", (.025,.55,.88))
+    dark = material("Pupil", (.55,.025,.18))
     arm = bpy.data.armatures.new("MelodySkeleton")
     rig = bpy.data.objects.new("MelodySkeleton", arm)
     bpy.context.collection.objects.link(rig)
@@ -77,7 +77,7 @@ def main():
     # Layered facial geometry; original stylized prototype.
     white = material("Sclera", (.92,.86,.81))
     lip = material("Lip", (.46,.13,.16))
-    trim = material("Cloth trim", (.55,.32,.12))
+    trim = material("Cloth trim", (.035,.72,.95))
     for sign in (-1,1):
         part("Ear",(sign*.177,-.005,.98),(.035,.045,.065),skin,{"Head":1})
         part("Sclera",(sign*.075,-.141,1.01),(.057,.025,.039),white,{"Head":1})
@@ -87,6 +87,11 @@ def main():
             part("Layered hair lock",(sign*(.105+i*.028),-.065+i*.025,1.075-i*.035),
                  (.038,.047,.115),hair,{"Head":1},(0,sign*(.35+i*.12),0))
         part("Collar trim",(sign*.065,-.115,.713),(.025,.018,.105),trim,{"Chest":1},(0,sign*.55,0))
+    orange = material("Orange hair clips", (.95,.24,.065))
+    glove = material("Gloves", (.012,.018,.035))
+    for x,z in ((.09,1.17),(.145,1.12)):
+        for a,b in (((x-.025,-.13,z-.025),(x+.025,-.13,z-.025)),((x+.025,-.13,z-.025),(x,-.13,z+.028)),((x,-.13,z+.028),(x-.025,-.13,z-.025))):
+            segment("Triangular clip",a,b,.008,orange,"Head")
     part("Nose",(0,-.153,.963),(.025,.035,.035),skin,{"Head":1})
     part("Lower lip",(0,-.155,.893),(.039,.015,.009),lip,{"Head":1})
     mouth=part("Mouth",(0,-.15,.905),(.045,.018,.012),dark,{"Head":1})
@@ -98,7 +103,7 @@ def main():
         a=(sign*.23,0,.7); b=(sign*.37,-.04,.43); c=(sign*.30,-.30,.38)
         segment("Sleeve."+s,a,b,.075,cloth,"UpperArm."+s)
         segment("Forearm."+s,b,c,.047,skin,"Forearm."+s)
-        part("Hand."+s,(sign*.30,-.35,.38),(.055,.085,.035),skin,{"Hand."+s:1})
+        part("Hand."+s,(sign*.30,-.35,.38),(.055,.085,.035),glove,{"Hand."+s:1})
     bpy.context.scene.render.fps=30
     rig.animation_data_create()
     def clip(name, frames):
