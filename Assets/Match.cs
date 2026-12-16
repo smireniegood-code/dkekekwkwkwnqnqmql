@@ -10,15 +10,25 @@ public class Match {
  public float t;
  public int rewardVersion, rewardCards;
  public bool campaign;
+ public int[] charms=new int[3];
+ public int candles, duelWins;
+ public string explorationText="";
+ public bool restRoom;
+ public const int EXPLORE=14;
+ public bool finished => state>=END&&state<=RECAP;
+ public int charmCost(int i)=>i>=0&&i<3?12+8*charms[i]:int.MaxValue;
+ public bool buyCharm(int i){if(state!=EXPLORE||paused||i<0||i>=3||charms[i]>=3||coins<charmCost(i))return false;coins-=charmCost(i);charms[i]++;explorationText="Талисман улучшен до уровня "+charms[i]+".";return true;}
+ public void returnToTable(){if(state!=EXPLORE||paused)return;round=0;reset();}
+ void explore(bool lost){restRoom=lost;explorationText=lost?"Осталась свеча. Соберись и вернись за стол.":"Дуэль выиграна. Найди талисманы или возвращайся к Мелодии.";play(-1);go(EXPLORE);}
  public int coins, cools, opponentDrinks, houseRule, experience;
  public int chapter => 1+Math.Min(2,(9-lives)/3);
- public int playerLimit => campaign?55+Math.Min(35,experience/15):100;
+ public int playerLimit => campaign?55+Math.Min(35,experience/15)+charms[0]*5:100;
  public int opponentLimit => campaign?35+chapter*10:100;
  public string ruleName => houseRule==1?"Крепкий налив":houseRule==2?"Туман":houseRule==3?"Щедрый стол":"Обычный налив";
  public void startCampaign(){start(false);campaign=true;cools=1;deal(true);}
- public void cool(){if(campaign&&state==READY&&!paused&&cools>0&&me>=10){cools--;me=Math.Max(0,me-10);talk="Передышка: −10 очков.";}}
+ public void cool(){if(campaign&&state==READY&&!paused&&cools>0&&me>=10){cools--;int reduction=10+charms[1]*5;me=Math.Max(0,me-reduction);talk="Передышка: −"+reduction+" очков.";}}
  public void reroll(){if(campaign&&state==READY&&!paused&&coins>=3){coins-=3;deal(true);}}
- void earn(int value){if(!campaign)return;experience+=value;coins+=1+value/10;if(value<=10)looks=Math.Min(5,looks+1);else if(value<=20)swaps=Math.Min(5,swaps+1);else cools=Math.Min(5,cools+1);}
+ void earn(int value){if(!campaign)return;experience+=value;coins+=1+value/10+charms[2];if(value<=10)looks=Math.Min(5,looks+1);else if(value<=20)swaps=Math.Min(5,swaps+1);else cools=Math.Min(5,cools+1);}
  void advanceRule(){if(!campaign)return;opponentDrinks++;if(opponentDrinks%3==0)houseRule=1+(houseRule%3);}
 
  public Match(){for(int i=0;i<lastLine.Length;i++)lastLine[i]=-1;}
@@ -37,7 +47,7 @@ public string[][] endings= {new string[]{"Вечный посетитель", "�
   public void go(int s){state=s;t=0;}
   public void home(){paused=false;play(-1);go(MENU);}
   public void start(bool r){
-   play(-1);campaign=false;coins=cools=opponentDrinks=houseRule=experience=0;wheel=r;secret=paused=peek=ate=mel=passed=hit=mogg=false;
+   play(-1);campaign=false;candles=2;duelWins=0;restRoom=false;explorationText="";Array.Clear(charms,0,charms.Length);coins=cools=opponentDrinks=houseRule=experience=0;wheel=r;secret=paused=peek=ate=mel=passed=hit=mogg=false;
    lives=9;mine=1;round=0;chosen=other=spent=mark=remaining=ending=beat=0;
    rewardVersion=rewardCards=0;talk="";Array.Clear(known,0,known.Length);Array.Clear(v,0,v.Length);
    reset();
@@ -56,7 +66,7 @@ public string[][] endings= {new string[]{"Вечный посетитель", "�
    mel=opponent;go(SPIN);if(mel)talk="Моя очередь…";else say(8);
   }
   public void lose(bool opponent){
-   mel=opponent;if(mel)lives--;else mine--;
+   mel=opponent;if(mel){lives--;if(campaign){duelWins++;coins+=12+chapter*3;}}else mine--;
    mogg=mel&&!wheel&&rng.NextDouble()<.05;go(FALL);
   }
   public float pourTime(){return round==1?.66f:.48f;}
@@ -84,6 +94,7 @@ public string[][] endings= {new string[]{"Вечный посетитель", "�
      else{spent++;if(remaining-->0)spin(true);else{go(READY);talk="Теперь твой ход.";}}
     }break;
     case FALL:if(t>(mel?3.12:2.12)+(mogg?1.55:0)){
+     if(campaign&&lives>0){if(mel){explore(false);break;}if(mine==0&&candles>0){candles--;mine=1;explore(true);break;}}
      if(lives*mine==0){ending=secret?4:(wheel?2:0)+(lives==0?1:0);go(END);beat=-1;}
      else{if(!wheel)round=0;reset();}
     }break;

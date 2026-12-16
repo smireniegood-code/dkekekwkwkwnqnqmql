@@ -16,6 +16,8 @@ public class Tavern : MonoBehaviour {
     float rewardTime;
     bool resultRecorded;
     bool showHelp;
+    TavernWalk walk;
+    bool wasExploring;
     int frame=-1;
     float focus;
     Material Mat(Color color,int order,float gloss=0){
@@ -65,6 +67,7 @@ public class Tavern : MonoBehaviour {
         voice.mute=mute;
         m.play=id=>{voice.Stop();if(id>=0){voice.clip=Resources.Load<AudioClip>(id.ToString());if(voice.clip!=null)voice.Play();}};
         amber=Resources.Load<Shader>("Amber");
+        walk=new TavernWalk();walk.Build();
         var back=Mat(Color.white,3000);back.mainTexture=Resources.Load<Texture2D>("lounge");
         room=Quad("Oak and rain",back,2.4f,1.32f,3.98f);
         string[] names={"hearts","sip","reactions","pour","farewell","haunt"};
@@ -95,18 +98,25 @@ public class Tavern : MonoBehaviour {
     void Update(){
         if(Input.GetKeyDown(KeyCode.Escape)){
             if(m.state==MENU){if(showHelp)showHelp=false;else Application.Quit();}
-            else if(m.paused)Pause();else if(m.state>=END)m.home();else Pause();
+            else if(m.paused)Pause();else if(m.finished)m.home();else Pause();
         }
         if(m.paused)return;
         float dt=Mathf.Min(.1f,Time.deltaTime);m.t+=dt;m.update();
         if(m.rewardVersion!=seenReward){seenReward=m.rewardVersion;rewardTime=2.8f;}
         rewardTime=Mathf.Max(0,rewardTime-dt);
-        if(m.state>=END&&!resultRecorded){
+        if(m.finished&&!resultRecorded){
             resultRecorded=true;totalMatches++;if(m.lives==0)wins++;
             unlocked|=1<<m.ending;
             PlayerPrefs.SetInt("melody.matches",totalMatches);PlayerPrefs.SetInt("melody.wins",wins);
             PlayerPrefs.SetInt("melody.endings",unlocked);PlayerPrefs.Save();
         }
+        bool exploring=m.state==EXPLORE;
+        if(exploring!=wasExploring){
+            wasExploring=exploring;room.gameObject.SetActive(!exploring);actor.gameObject.SetActive(!exploring);
+            walk.SetActive(exploring,m.restRoom);cam.fieldOfView=exploring?65:36;
+            if(exploring)foreach(var g in glasses)g.gameObject.SetActive(false);
+        }
+        if(exploring){walk.Tick(cam,dt);return;}
         float t=m.t;
         int s=m.state,n=t%5>4.78f?1:t%5>3?2:0;
         bool table=s>=FILL&&s<=REACT&&!m.wheel;
@@ -149,8 +159,8 @@ public class Tavern : MonoBehaviour {
         if(wheel)m.start(true);else m.startCampaign();
     }
     void Pause(){m.paused=!m.paused;if(m.paused)voice.Pause();else voice.UnPause();}
-    void OnApplicationPause(bool paused){if(paused&&voice!=null&&m.state>MENU&&m.state<RECAP&&!m.paused)Pause();}
-    void OnApplicationFocus(bool focused){if(!focused&&voice!=null&&m.state>MENU&&m.state<RECAP&&!m.paused)Pause();}
+    void OnApplicationPause(bool paused){if(paused&&voice!=null&&m.state>MENU&&m.state!=RECAP&&!m.paused)Pause();}
+    void OnApplicationFocus(bool focused){if(!focused&&voice!=null&&m.state>MENU&&m.state!=RECAP&&!m.paused)Pause();}
     void ToggleMute(){mute=!mute;voice.mute=mute;PlayerPrefs.SetInt("melody.mute",mute?1:0);PlayerPrefs.Save();}
     int EndingCount(){int count=0;for(int i=0;i<m.endings.Length;i++)if((unlocked&(1<<i))!=0)count++;return count;}
     GUIStyle text;
@@ -243,7 +253,19 @@ public class Tavern : MonoBehaviour {
             if(Tile(x,494,320,58,"К режимам",22,true))m.home();
             return;
         }
-        if(s>=END){
+        if(s==EXPLORE){
+            Tile(x,42,Mathf.Min(520,w-340),58,(m.restRoom?"Комната отдыха":"Полуночный зал")+"  ·  Монеты "+m.coins+"  ·  Свечи "+m.candles,20);
+            if(Tile(89,42,138,52,"Меню",22,true))Pause();
+            if(Tile(w-98,42,155,52,"К столу",21,true))m.returnToTable();
+            Tile(x,111,Mathf.Min(580,w-80),64,m.explorationText,19);
+            int near=walk.Near();
+            if(near>=0){string[] names={"Выносливость","Передышка","Удача"};Tile(x,422,310,55,names[near]+" · ур. "+m.charms[near]+"/3",22);
+                if(Tile(x,482,310,56,m.charms[near]>=3?"Максимум":"Улучшить · "+m.charmCost(near),21,m.charms[near]<3&&m.coins>=m.charmCost(near)))m.buyCharm(near);
+            }else Tile(x,475,350,55,"Подойдите к светящемуся талисману",19);
+            Tile(x,562,Mathf.Min(560,w-380),44,"Слева движение · справа обзор",18);
+            walk.DrawControls(w);return;
+        }
+        if(m.finished){
             Tile(x,515,660,100,s==CREDITS?"Мелодия • @ko3aky\nГолос • Екатерина · ElevenLabs":m.sceneLines[m.ending][m.t<3.65?0:1],23);
             if(Tile(w-98,43,168,50,"Пропустить",19,true)){if(s==END)m.credits();else{voice.Stop();m.go(RECAP);}}
             return;
@@ -273,7 +295,7 @@ public class Tavern : MonoBehaviour {
             Tile(r.center.x,r.center.y,53,36,m.known[i]?"+"+m.v[i]:"?",22);
         }
         if(m.campaign){
-            Tile(x,44,Mathf.Min(440,w-380),56,"Глава "+m.chapter+"/3  ·  Монеты "+m.coins+"  ·  "+m.ruleName,19);
+            Tile(x,44,Mathf.Min(440,w-380),56,"Глава "+m.chapter+"/3  ·  "+m.duelWins+"/9  ·  Свечи "+m.candles+"  ·  "+m.ruleName,19);
             if(Tile(x-105,112,198,52,"Передышка ×"+m.cools,19,s==READY&&m.cools>0&&m.me>=10))m.cool();
             if(Tile(x+105,112,198,52,"Новый налив · 3",19,s==READY&&m.coins>=3))m.reroll();
         }

@@ -33,9 +33,14 @@ class Program {
         camp.coins=3;camp.reroll();Check(camp.coins==0&&camp.state==FILL&&camp.round==1,"paid reroll");
         camp.t=4;camp.update();camp.v[0]=10;camp.choose(0);camp.t=2;camp.update();Check(camp.experience==10&&camp.coins==2&&camp.looks==2,"earn card and coins");
         camp.go(REACT);camp.her=0;camp.opponentDrinks=2;camp.t=2;camp.update();Check(camp.houseRule==1&&camp.state==FILL,"third opponent drink changes rule");
+        camp.lose(true);camp.t=6;camp.update();Check(camp.state==EXPLORE&&camp.duelWins==1,"explore after win");
+        camp.coins=40;Check(camp.buyCharm(0)&&camp.charms[0]==1&&camp.coins==28,"charm purchase");
+        Check(!camp.buyCharm(-1),"invalid charm");camp.returnToTable();Check(camp.state==FILL&&camp.round==1&&camp.charms[0]==1,"return from exploration");
+        camp.lose(false);camp.t=6;camp.update();Check(camp.state==EXPLORE&&camp.restRoom&&camp.candles==1&&camp.mine==1,"candle retry");
         for(int n=0;n<100;n++){
             var c=new Match{rng=new Random(n)};c.startCampaign();
             for(int i=0;i<20000&&c.state!=RECAP;i++){
+                if(c.state==EXPLORE)c.returnToTable();
                 if(c.state==READY){if(c.me>=20)c.cool();c.choose(i%3);}
                 c.t+=.1f;c.update();Check(c.coins>=0&&c.chapter>=1&&c.chapter<=3,"campaign bounds");
             }
@@ -59,6 +64,6 @@ class Program {
             }
             Check(m.state==RECAP&&m.mine*m.lives==0,"match "+n);
         }
-        Console.WriteLine("200 matches and focused rule tests passed");
+        Console.WriteLine("300 matches and focused rule tests passed");
     }
 }
