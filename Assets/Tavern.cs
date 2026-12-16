@@ -10,7 +10,8 @@ public class Tavern : MonoBehaviour {
     Camera cam;
     Shader amber;
     Material portrait;
-    Transform actor,room;
+    Transform actor,room,rig;
+    Animator rigAnimator;
     bool mute;
     int frame=-1;
     float focus;
@@ -112,6 +113,23 @@ public class Tavern : MonoBehaviour {
         for(int i=0;i<pages.Length;i++)pages[i]=Resources.Load<Texture2D>(names[i]);
         portrait=Mat(Color.white,3001);
         actor=Quad("Мелодия",portrait,0,1.59f,1.53f);
+        // Optional Resources/MelodyRig prefab: authored facing +Z, seated at local origin.
+        // Animator controller must expose Float Drunkenness and Int Pose.
+        var prefab=Resources.Load<GameObject>("MelodyRig");
+        if(prefab!=null){
+            var instance=Instantiate(prefab);
+            var animator=instance.GetComponentInChildren<Animator>();
+            if(animator!=null && animator.runtimeAnimatorController!=null &&
+                System.Array.Exists(animator.parameters,p=>p.name=="Drunkenness" && p.type==AnimatorControllerParameterType.Float) &&
+                System.Array.Exists(animator.parameters,p=>p.name=="Pose" && p.type==AnimatorControllerParameterType.Int)){
+                rig=instance.transform;rigAnimator=animator;
+                animator.applyRootMotion=false;
+                actor.gameObject.SetActive(false);
+            }else{
+                Debug.LogWarning("MelodyRig missing required animator parameters; retaining portrait.");
+                Destroy(instance);
+            }
+        }
         var brass=Mat(new Color(.65f,.37f,.12f),3006,.65f);
         var clear=Mat(new Color(.75f,.91f,1,.19f),3005,.85f);
         var drink=Mat(new Color(.86f,.36f,.06f,.89f),3004,.38f);
@@ -166,7 +184,15 @@ public class Tavern : MonoBehaviour {
         }
         if(s==END)n=m.ending==4?14:m.lives==0?15:16;
         if(s==CREDITS)n=24+Mathf.Min(7,(int)(t*1.6f)%8);
-        Pose(n);actor.position=new Vector3(ax,ay,0);
+        Pose(n);
+        actor.position=new Vector3(ax,ay,0);
+        // Keep the existing portrait as a fallback until a licensed rig is imported.
+        if(rig != null){
+            rig.position=new Vector3(ax,.795f,0);
+            rig.rotation=Quaternion.Euler(0,180,0);
+            rigAnimator.SetFloat("Drunkenness",Mathf.Clamp01(m.her/100f));
+            rigAnimator.SetInteger("Pose",n);
+        }
         for(int i=0;i<3;i++){
             var g=glasses[i];
             bool visible=table&&!(s>=PICK&&i==m.chosen)&&!(s>=DRINK&&i==m.other);
