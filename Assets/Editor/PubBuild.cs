@@ -26,10 +26,12 @@ public static class PubBuild {
         var report=BuildPipeline.BuildPlayer(new[]{"Assets/Midnight.unity"},"build/StandaloneLinux64/Melody.x86_64",BuildTarget.StandaloneLinux64,BuildOptions.None);
         if(report.summary.result!=BuildResult.Succeeded)throw new System.Exception("Linux preview build failed");
     }
-    [MenuItem("Melody/Build Android")]
-    public static void Android() {
+    public static void CloudPrepare() {
         Scene();
-        Directory.CreateDirectory("Build");
+        ConfigureAndroid();
+        AssetDatabase.SaveAssets();
+    }
+    static void ConfigureAndroid() {
         PlayerSettings.productName = "Мелодия • Таверна";
         PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android,"games.melody.unitytest");
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
@@ -37,6 +39,11 @@ public static class PubBuild {
         PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android,ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.ARMv7;
         EditorUserBuildSettings.buildAppBundle=false;
+    }
+    [MenuItem("Melody/Build Android")]
+    public static void Android() {
+        CloudPrepare();
+        Directory.CreateDirectory("Build");
         var report=BuildPipeline.BuildPlayer(new[]{"Assets/Midnight.unity"},"Build/Melody-Unity.apk",BuildTarget.Android,BuildOptions.None);
         if(report.summary.result!=BuildResult.Succeeded)throw new System.Exception("Android build failed");
     }
