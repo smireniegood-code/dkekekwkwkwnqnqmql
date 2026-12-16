@@ -19,6 +19,14 @@ class Program {
         test.start(true);test.mark=5;test.card(true);
         test.t=2;test.update();test.t=2;test.update();test.card(true);
         Check(test.passed&&test.spent==1&&test.state==READY,"single pass");
+        test.start(false);test.t=4;test.update();
+        test.choose(-1);test.choose(3);Check(test.state==READY,"invalid choices ignored");
+        test.paused=true;test.choose(0);test.card(false);Check(test.state==READY&&!test.peek,"paused input ignored");
+        test.go(FILL);test.t=10;test.update();Check(test.state==FILL,"paused update ignored");
+        test.start(false);test.t=4;test.update();test.me=29;test.v[0]=35;test.choose(0);test.t=2;test.update();
+        Check(test.rewardVersion==1&&test.rewardCards==2,"threshold notification");
+        test.ate=test.hit=test.mogg=true;test.start(true);
+        Check(!test.ate&&!test.hit&&!test.mogg&&!test.paused&&test.rewardVersion==0&&test.rewardCards==0&&test.round==1,"clean restart");
         int clips=0;
         test.play=id=>{if(id==41)clips++;};
         test.go(DRINK);test.ate=true;test.beat=0;

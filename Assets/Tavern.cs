@@ -12,6 +12,10 @@ public class Tavern : MonoBehaviour {
     Material portrait;
     Transform actor,room;
     bool mute;
+    int seenReward, totalMatches, wins, unlocked;
+    float rewardTime;
+    bool resultRecorded;
+    bool showHelp;
     int frame=-1;
     float focus;
     Material Mat(Color color,int order,float gloss=0){
@@ -52,9 +56,14 @@ public class Tavern : MonoBehaviour {
         body=Resources.Load<Font>("PT_Sans-Web-Regular");
         display=Resources.Load<Font>("PT_Serif-Web-Bold");
         Application.targetFrameRate=60;
+        mute=PlayerPrefs.GetInt("melody.mute",0)!=0;
+        totalMatches=PlayerPrefs.GetInt("melody.matches",0);
+        wins=PlayerPrefs.GetInt("melody.wins",0);
+        unlocked=PlayerPrefs.GetInt("melody.endings",0);
         cam=gameObject.AddComponent<Camera>();cam.fieldOfView=36;cam.nearClipPlane=.05f;
         gameObject.AddComponent<AudioListener>();voice=gameObject.AddComponent<AudioSource>();
-        m.play=id=>{voice.Stop();if(!mute&&id>=0){voice.clip=Resources.Load<AudioClip>(id.ToString());voice.Play();}};
+        voice.mute=mute;
+        m.play=id=>{voice.Stop();if(id>=0){voice.clip=Resources.Load<AudioClip>(id.ToString());if(voice.clip!=null)voice.Play();}};
         amber=Resources.Load<Shader>("Amber");
         var back=Mat(Color.white,3000);back.mainTexture=Resources.Load<Texture2D>("lounge");
         room=Quad("Oak and rain",back,2.4f,1.32f,3.98f);
@@ -85,11 +94,19 @@ public class Tavern : MonoBehaviour {
     }
     void Update(){
         if(Input.GetKeyDown(KeyCode.Escape)){
-            if(m.state==MENU)Application.Quit();
+            if(m.state==MENU){if(showHelp)showHelp=false;else Application.Quit();}
             else if(m.state>=END)m.home();else Pause();
         }
         if(m.paused)return;
         float dt=Mathf.Min(.1f,Time.deltaTime);m.t+=dt;m.update();
+        if(m.rewardVersion!=seenReward){seenReward=m.rewardVersion;rewardTime=2.8f;}
+        rewardTime=Mathf.Max(0,rewardTime-dt);
+        if(m.state>=END&&!resultRecorded){
+            resultRecorded=true;totalMatches++;if(m.lives==0)wins++;
+            unlocked|=1<<m.ending;
+            PlayerPrefs.SetInt("melody.matches",totalMatches);PlayerPrefs.SetInt("melody.wins",wins);
+            PlayerPrefs.SetInt("melody.endings",unlocked);PlayerPrefs.Save();
+        }
         float t=m.t;
         int s=m.state,n=t%5>4.78f?1:t%5>3?2:0;
         bool table=s>=FILL&&s<=REACT&&!m.wheel;
@@ -127,7 +144,15 @@ public class Tavern : MonoBehaviour {
             liquid[i].localScale=new Vector3(1,s==FILL?Mathf.Clamp01((f-i)*1.45f):1,1);
         }
     }
+    void Begin(bool wheel){
+        seenReward=0;rewardTime=0;resultRecorded=false;showHelp=false;focus=0;
+        m.start(wheel);
+    }
     void Pause(){m.paused=!m.paused;if(m.paused)voice.Pause();else voice.UnPause();}
+    void OnApplicationPause(bool paused){if(paused&&voice!=null&&m.state>MENU&&m.state<RECAP&&!m.paused)Pause();}
+    void OnApplicationFocus(bool focused){if(!focused&&voice!=null&&m.state>MENU&&m.state<RECAP&&!m.paused)Pause();}
+    void ToggleMute(){mute=!mute;voice.mute=mute;PlayerPrefs.SetInt("melody.mute",mute?1:0);PlayerPrefs.Save();}
+    int EndingCount(){int count=0;for(int i=0;i<m.endings.Length;i++)if((unlocked&(1<<i))!=0)count++;return count;}
     GUIStyle text;
     Texture2D heart, star;
     static Texture2D Symbol(bool isHeart){
@@ -182,15 +207,29 @@ public class Tavern : MonoBehaviour {
             text=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,wordWrap=true,fontStyle=FontStyle.Normal,padding=new RectOffset(5,5,1,1)};
             text.normal.textColor=new Color(1,.93f,.8f);
         }
-        float scale=Screen.height/600f,w=Screen.width/scale,x=w/2;
-        GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
+        if(cam==null)return;
+        Rect safe=Screen.safeArea;
+        float scale=Mathf.Max(.01f,Mathf.Min(safe.height/600f,safe.width/920f));
+        float w=safe.width/scale,x=w/2;
+        float ox=safe.x,oy=Screen.height-safe.yMax+(safe.height-600*scale)/2;
+        GUI.matrix=Matrix4x4.TRS(new Vector3(ox,oy,0),Quaternion.identity,new Vector3(scale,scale,1));
         int s=m.state;
         if(s==MENU){
             float a=w*.26f;
             Tile(a,159,350,96,"Мелодия",56);
-            if(Tile(a,275,330,68,"Дуэль на рюмках",27,true))m.start(false);
-            if(Tile(a,359,330,68,"Русская рулетка",27,true))m.start(true);
-            if(Tile(a,454,290,50,"Канал разработчика",19,true))Application.OpenURL("https://t.me/plugkids");
+            if(showHelp){
+                RectFill(new Rect(0,0,w,600),new Color(0,0,0,.78f));
+                Tile(x,94,620,72,"Правила таверны",34);
+                Tile(x,217,Mathf.Min(740,w-80),145,"Дуэль: выбери одну из трёх скрытых рюмок. При 100 очках теряешь сердце. Взгляд открывает значение; замена раздаёт новые рюмки. На 30 и 60 очках выдаются обе карты.",23);
+                Tile(x,382,Mathf.Min(740,w-80),140,"Звёзды: одна из шести скрывает метку. Испытай удачу или один раз за ряд передай ход Мелодии. Выиграй, сохранив своё сердце.",23);
+                if(Tile(x,520,320,58,"Назад",24,true))showHelp=false;
+                return;
+            }
+            if(Tile(a,257,330,68,"Дуэль на рюмках",27,true))Begin(false);
+            if(Tile(a,337,330,68,"Русская рулетка",27,true))Begin(true);
+            if(Tile(a,408,330,54,"Как играть",23,true))showHelp=true;
+            Tile(a,475,350,55,"Партий: "+totalMatches+"  ·  Побед: "+wins+"  ·  Финалы: "+EndingCount()+"/5",19);
+            if(Tile(a,543,290,50,"Канал разработчика",19,true))Application.OpenURL("https://t.me/plugkids");
             return;
         }
         if(m.paused||s==RECAP){
@@ -200,17 +239,17 @@ public class Tavern : MonoBehaviour {
                 "Одна из шести звёзд отнимает жизнь. Передать ход можно один раз за ряд.":
                 "При 100 очках сгорает сердце. Взгляд открывает рюмку, замена меняет все три. На 30 и 60 очках вы получаете обе карты.",21);
             if(m.paused&&Tile(x,354,320,58,"Продолжить",22,true))Pause();
-            if(Tile(x,424,320,58,"Ещё партию",22,true))m.start(m.wheel);
+            if(Tile(x,424,320,58,"Ещё партию",22,true))Begin(m.wheel);
             if(Tile(x,494,320,58,"К режимам",22,true))m.home();
             return;
         }
         if(s>=END){
             Tile(x,515,660,100,s==CREDITS?"Мелодия • @ko3aky\nГолос • Екатерина · ElevenLabs":m.sceneLines[m.ending][m.t<3.65?0:1],23);
-            if(Tile(w-98,43,168,50,"Пропустить",19,true)){if(s==END)m.credits();else m.go(RECAP);}
+            if(Tile(w-98,43,168,50,"Пропустить",19,true)){if(s==END)m.credits();else{voice.Stop();m.go(RECAP);}}
             return;
         }
         if(Tile(89,42,138,52,"Меню",22,true))Pause();
-        if(Tile(w-98,42,155,52,mute?"Без звука":"Звук",21,true)){mute=!mute;voice.mute=mute;}
+        if(Tile(w-98,42,155,52,mute?"Без звука":"Звук",21,true)){ToggleMute();}
         float a1=Mathf.Min(w*.115f,144);
         Score(a1,"ВЫ",m.mine,m.me);
         Score(w-a1,"МЕЛОДИЯ",m.lives,m.her);
@@ -229,10 +268,11 @@ public class Tavern : MonoBehaviour {
         }else for(int i=0;i<3;i++){
             if(!glasses[i].gameObject.activeSelf||s==FILL)continue;
             Vector3 at=cam.WorldToScreenPoint(glasses[i].position+Vector3.up*.123f);
-            var r=new Rect(at.x/scale-57,600-at.y/scale-57,114,114);
+            var r=new Rect((at.x-ox)/scale-57,(Screen.height-at.y-oy)/scale-57,114,114);
             if(s==READY&&GUI.Button(r,GUIContent.none,GUIStyle.none))m.choose(i);
             Tile(r.center.x,r.center.y,53,36,m.known[i]?"+"+m.v[i]:"?",22);
         }
+        if(rewardTime>0&&!m.wheel)Tile(x,74,360,62,"БОНУС: +"+m.rewardCards+" взгляд  ·  +"+m.rewardCards+" замена",21);
         if(Tile(130,551,220,62,m.wheel?"Испытать удачу":m.peek?"Отмена":"Взгляд  ×"+m.looks,21,s==READY&&(m.wheel||m.looks>0)))m.card(false);
         if(Tile(w-130,551,220,62,m.wheel?"Передать":"Замена  ×"+m.swaps,21,s==READY&&(m.wheel?!m.passed:m.swaps>0)))m.card(true);
         var sorted=(int[])m.v.Clone();System.Array.Sort(sorted);

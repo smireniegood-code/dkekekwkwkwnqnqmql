@@ -8,6 +8,8 @@ public class Match {
  public int state,round,lives,mine,me,her,looks,swaps,chosen,other,spent,mark,remaining,ending,beat;
  public string talk="";
  public float t;
+ public int rewardVersion, rewardCards;
+ public Match(){for(int i=0;i<lastLine.Length;i++)lastLine[i]=-1;}
  public const int MENU=0,FILL=1,READY=2,LIFT=3,PICK=4,DRINK=5,REACT=6,VISIT=7,FALL=8,SPIN=9,RESULT=10,END=11,CREDITS=12,RECAP=13;
 
 string[] phrases = {"Ну что, сыграем?", "Ещё по одной?", "Теперь я!", "Ох, крепкая!", "Как водичка!", "Ой! Одним меньше.", "Кому выпадет метка?", "Пусто!", "Смотри внимательно.", "До встречи в полночь!", "Я так ждала тебя!", "Весь вечер только для нас.", "Не спеши. Я рядом.", "Ну, какую выберешь?", "Дай-ка угадаю…", "А теперь моя очередь!", "Ой, даже щёки горят!", "Ух! Вот это да!", "А мне понравилось.", "Сладко, как сироп.", "Ай, не повезло!", "Звёздочка моя…", "Посмотрим, кто счастливчик.", "Слышишь, как сердце стучит?", "Пронесло!", "Ничего! Ещё разок?", "Не отводи глаз.", "Доверься мне.", "Подглядываешь?", "Хитро придумано!", "Ладно, начнём сначала.", "Снова меняем?", "Ты ведь вернёшься завтра?", "Кажется, я немного устала…", "А теперь твоя смена!", "Забирай свой билет домой.", "А я тебе оставила леденец!", "Ты сегодня со мной, правда?", "До завтра, солнышко.", "Я буду ждать тебя здесь."} ;
@@ -22,8 +24,13 @@ public string[][] endings= {new string[]{"Вечный посетитель", "�
   }
   public void go(int s){state=s;t=0;}
   public void home(){paused=false;play(-1);go(MENU);}
-  public void start(bool r){wheel=r;secret=paused=false;lives=9;mine=1;round=0;reset();}
-  public void reset(){looks=1;swaps=me=her=0;deal(false);}
+  public void start(bool r){
+   play(-1);wheel=r;secret=paused=peek=ate=mel=passed=hit=mogg=false;
+   lives=9;mine=1;round=0;chosen=other=spent=mark=remaining=ending=beat=0;
+   rewardVersion=rewardCards=0;talk="";Array.Clear(known,0,known.Length);Array.Clear(v,0,v.Length);
+   reset();
+  }
+  public void reset(){looks=1;swaps=me=her=0;ate=hit=mogg=false;remaining=0;deal(false);}
   public void deal(bool replace){
    peek=false;if(!replace)round++;
    if(wheel){spent=0;mark=rng.Next(6);passed=false;go(READY);say(6);return;}
@@ -41,11 +48,14 @@ public string[][] endings= {new string[]{"Вечный посетитель", "�
   }
   public float pourTime(){return round==1?.66f:.48f;}
   public void update(){
+   if(paused)return;
    switch(state){
     case FILL:if(t>.36+3*pourTime())go(READY);break;
     case LIFT:if(t>1.05){
      int old=me;me+=v[chosen];if(me>=100){lose(false);break;}
-     for(int n=30;n<=60;n+=30)if(old<n&&me>=n){looks++;swaps++;}
+     rewardCards=0;
+     for(int n=30;n<=60;n+=30)if(old<n&&me>=n){looks++;swaps++;rewardCards++;}
+     if(rewardCards>0)rewardVersion++;
      go(PICK);known[other]=true;say(2);
     }break;
     case PICK:if(t>1.65){
@@ -71,8 +81,8 @@ public string[][] endings= {new string[]{"Вечный посетитель", "�
   public void credits(){play(-1);go(CREDITS);beat=-1;}
 
  public void choose(int i){
-    if(wheel||state!=READY||paused)return;
-    if(peek){if(!known[i]){known[i]=true;looks--;peek=false;say(10);}}
+    if(wheel||state!=READY||paused||i<0||i>=v.Length)return;
+    if(peek){if(looks>0&&!known[i]){known[i]=true;looks--;peek=false;say(10);}}
     else{chosen=i;other=(i+1+rng.Next(2))%3;known[i]=true;go(LIFT);}
  }
  public void card(bool right){
