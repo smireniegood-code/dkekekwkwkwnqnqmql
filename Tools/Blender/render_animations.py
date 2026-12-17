@@ -8,6 +8,7 @@ from pathlib import Path
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 out = Path(next((a[6:] for a in args if a.startswith('--out=')), 'Reviews/animations/frames')).resolve()
 samples = next((int(a[10:]) for a in args if a.startswith('--samples=')), 10)
+resume = '--resume' in args
 out.mkdir(parents=True, exist_ok=True)
 
 s = bpy.context.scene
@@ -41,6 +42,8 @@ light((-.5, -1, 2), 90, (.4, .65, 1))
 
 
 def shot(name, a=0, z=1.38, width=1.45):
+    if resume and (out / (name + '.png')).stat().st_size > 0 if (out / (name + '.png')).exists() else False:
+        return
     v = Vector((math.sin(a) * 3, math.cos(a) * 3, .1))
     cam.location = Vector((0, 0, z)) + v
     cam.rotation_euler = (-v).to_track_quat('-Z', 'Y').to_euler()

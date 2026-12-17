@@ -23,3 +23,14 @@
 В [галерее до коррекции](https://github.com/smireniegood-code/dkekekwkwkwnqnqmql/tree/0a0088f05528239bf9de6f0c4c44bc05bb788fe9/Reviews) есть все десять ракурсов. На них совпадают сторона и количество заколок, направление центральной чёлки, синяя палитра и голубая окантовка. Эмаль была однотонной. Коммит `e507403` добавляет оранжево-розовый переход в Blender и Unity и обновляет FBX. На затылке виден резкий стык между макушкой и двумя тёмными прядями. На снимках модели руки не держат предмет. Кружка референса закрывает рот и нижнюю часть лица, поэтому их форму по нему оценить нельзя.
 
 В `c70d2e9` игровой цикл начал передавать фазу дуэли и индекс рюмки в Animator. До этого созданные редактором переходы ожидали параметры, сохранявшие начальные значения. В `e244045` добавлены автоматическая сборка при изменениях игры и отдельная публикация десяти контрольных ракурсов. Проверять статус нужно по конкретному запуску Actions.
+
+### Визуальный аудит и рендеры 17 декабря
+
+Рабочая ветка: `melody-audit-fixes-20261217` (основная ветка не изменялась). Коммит `88f12e5` сохранил правки модели; продолжение добавляет полный набор рендеров и документацию.
+
+- Пайплайн: `blender -b SourceAssets/Kathleen/Kathleen.blend -P Tools/Blender/adapt_melody.py`, затем `check_deformations.py`, `export_melody.py`, `validate_melody.py`. При сборке к ткани привязываются 1200 вершин окантовки, без превышения 4 весов на вершину.
+- Рендеры персонажа: `blender -b SourceAssets/Melody/Melody.blend -P Tools/Blender/render_melody.py -- --suite --out=Reviews/after --samples=8`.
+- Рендеры анимаций: `render_animations.py -- --out=Reviews/animations/frames --samples=4`; контактные листы — `make_contact_sheets.py Reviews/animations` (нужен Pillow).
+- Галерея и сравнение: `Reviews/README.md`, `Reviews/compare_before_after.jpg`, `Reviews/before/`, `Reviews/after/`, `Reviews/animations/`.
+- Следующие визуальные задачи: сгладить грани макушки/шлема волос, уточнить посадку волос на затылке, проверить контакт кистей с рюмкой и бутылкой в сцене Unity, проверить импорт 35 клипов и 39 ключей лица в Unity.
+- Авторизация GitHub: `GH_CONFIG_DIR=$HOME/.local/share/melody/github gh auth status` подтверждает аккаунт `smireniegood-code`; для `git push` нужен credential helper `gh auth git-credential` с этим `GH_CONFIG_DIR` (в глобальном git helper не настроен). Секреты в репозиторий не добавлять.

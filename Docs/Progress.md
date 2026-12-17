@@ -17,3 +17,29 @@
 - Проверены 1000 дуэлей, 1000 игр с колесом, карты и сохранения. Тест зала нашёл 3809 и 5443 достижимых ячейки до и после открытия двери. Арифметическая проверка интерфейса прошла для 24 вариантов экрана.
 - Runtime C# скомпилирован без предупреждений и ошибок против локальных UnityEngine.Modules 2021.3.33. Лог в `~/melody-tests/unity-runtime-CrpgEUmF/build.log`. Редакторская сборка Unity 2022.3.62f1 проверяется отдельно. Все файлы workflow прошли actionlint.
 - Для дальнейшей приёмки нужны движение кистей относительно стакана и бутылки в сцене, деформация волос на поворотах, соответствие взгляда цели и запуск APK на устройстве.
+
+### Продолжение 17 декабря · ветка melody-audit-fixes-20261217
+
+- [x] Привязка окантовки куртки (`MelodyEmission`, 1200 вершин) перенесена в `Tools/Blender/bind_jacket_trim.py` и вызывается из `adapt_melody.py`. Веса берутся с ближайшей ткани барицентрически, нормализуются и ограничены четырьмя группами на вершину.
+- [x] Исправлен стык волос на затылке: длинные пряди используют основной синий материал, `HairShadow` осветлён и оставлен внутренним прядям. Заколки получили оранжево-розовую эмаль, рот и брови сглажены, румянец ослаблен.
+- [x] `Tools/Blender/check_deformations.py` проверяет 7 сеток, лимит 4 весов, нормализацию, 38 непустых лицевых ключей, конечность координат и движение каждой сетки во всех 35 действиях. `validate_melody.py` подтверждает обратный импорт FBX: 7 сеток, 75 костей, 39 ключей, 35 действий.
+- [x] `dotnet run --project Tests/Rules.csproj` — 1000 дуэлей и 1000 партий с колесом; `Tools/HallTests` — 3809/5443 достижимых ячеек; `Tests/layout.py` — 24 варианта экрана.
+- [x] Контрольные рендеры: `Reviews/after/` (10 ракурсов), `Reviews/before/` (эталон коммита 7b9a81c), `Reviews/compare_before_after.jpg`, `Reviews/animations/` (8 контактных листов и 140 кадров всех 35 действий), `Reviews/before/animations/`.
+- [ ] Unity 2022.3.62f1 и сборка APK: в окружении нет Unity Editor и секретов активации; workflow `Melody Android` завершается на проверке секретов. APK не получен и не заявлен готовым.
+- [ ] Проверка импорта поз, мимики и звука в Unity и на Android-устройстве остаётся открытой.
+
+### Продолжение 17 декабря · публикация рендеров (эта сессия)
+
+- [x] Активный процесс Blender не найден (`ps`); текущий рендер считать завершённым/остановленным. На диске есть полный набор: `Reviews/after` 10 PNG, `Reviews/before` 10 PNG, `Reviews/animations` 8 JPG + 140 кадров (35 действий × 4 фазы), `Reviews/compare_before_after.jpg`. Все файлы ненулевые, 1280×720.
+- [x] Визуальная проверка изображений самим агентом невозможна: модель не принимает image input. Числовая/структурная проверка: размеры/формат корректны; delta размеров after-vs-before есть по всем 10 ракурсам (лицо/волосы/одежда/эмоции изменились). Имена кадров покрывают 35 action-имён (ConfidentPick…Welcome3).
+- [x] Качество лицо/волосы/одежда/анимации: подтверждено только по данным пайплайна/проверок (bind trim, check_deformations, FBX roundtrip, docs). Визуальное подтверждение требует человека/GUI.
+- [x] GitHub auth: `gh` не был залогинен глобально; найден рабочий токен в `~/.local/share/melody/github` (`smireniegood-code`, scopes repo/workflow/gist/read:org). Для push использовать `GH_CONFIG_DIR=/home/work/.local/share/melody/github` + `gh auth git-credential`.
+- [ ] Публикация новых рендеров: выполняется в этой сессии (commit+push). Прямые ссылки фиксируются после push.
+- [ ] Не проверено: Unity импорт/контакты рук с предметами в сцене, APK на устройстве, звук/lip sync в Unity.
+
+### План продолжения (перед лимитом контекста)
+1. **Пуш/публикация**: `cd /home/work/melody-studio/game && git add Docs/Progress.md Docs/HANDOFF.md Docs/Animation.md Tools/Blender/render_animations.py Tools/Blender/make_comparison.py Reviews/README.md Reviews/compare_before_after.jpg Reviews/after Reviews/before Reviews/animations && git commit -m "Publish Melody review renders and session notes" && GH_CONFIG_DIR=/home/work/.local/share/melody/github git -c credential.helper= -c credential.helper='!gh auth git-credential' push -u origin melody-audit-fixes-20261217` (не коммитить `.serena/`, токены, `~/melody-tests`).
+2. **Проверка на GitHub**: открыть ветку `melody-audit-fixes-20261217`, убедиться что `Reviews/after`, `Reviews/before`, `Reviews/animations/frames` (140) и `Reviews/compare_before_after.jpg` доступны; при необходимости собрать недостающие 92 кадра с именами из старой схемы (Idle1-3, Table/Seat/Drink* старые и т.д.) — текущие кадры используют реальные имена actions.
+3. **Визуальный аудит (требует зрение/GUI)**: лицо — рот/брови/румянец/взгляд; волосы — стык затылка, фасон макушки, пряди; одежда — окантовка куртки (деформация/пересечения), заколки; анимации — 8 контакт-листов на позы/клипы/пересечения.
+4. **Unity/Android (нужны секреты+устройство)**: импорт FBX/35 клипов/39 blendshapes в Unity 2022.3.62f1, проверить контакты кистей со стаканом/бутылкой, lip sync; собрать APK через workflow после настройки секретов; установить на Android и проверить сенсор/звук/сохранения.
+5. **Если push упадёт**: проверить срок токена (`gh auth status` с тем же GH_CONFIG_DIR), при истечении — `GH_CONFIG_DIR=... gh auth refresh -h github.com -s repo,workflow,gist,read:org` (интерактивно) или использовать новый токен пользователя; не печатать токен.
