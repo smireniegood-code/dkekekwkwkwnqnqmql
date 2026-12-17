@@ -6,6 +6,9 @@ public partial class Tavern : MonoBehaviour {
     readonly Match m=new Match();
     readonly Texture2D[] pages=new Texture2D[6];
     readonly Transform[] glasses=new Transform[3], liquid=new Transform[3];
+    readonly Transform[] glassShadows=new Transform[3];
+    Transform indexBase,littleBase,thumbTip;
+    bool canHoldGlass;
     AudioSource voice;
     LipSyncController lips;
     readonly AudioClip[] lines=new AudioClip[42];
@@ -112,6 +115,12 @@ public partial class Tavern : MonoBehaviour {
                 drivesAction=System.Array.Exists(parameters,p=>p.nameHash==actionParameter && p.type==AnimatorControllerParameterType.Int);
                 drivesReaction=System.Array.Exists(parameters,p=>p.nameHash==reactionParameter && p.type==AnimatorControllerParameterType.Int);
                 animator.applyRootMotion=false;
+                if(drivesAction&&drivesReaction&&animator.isHuman){
+                    indexBase=animator.GetBoneTransform(HumanBodyBones.RightIndexProximal);
+                    littleBase=animator.GetBoneTransform(HumanBodyBones.RightLittleProximal);
+                    thumbTip=animator.GetBoneTransform(HumanBodyBones.RightThumbDistal);
+                    canHoldGlass=indexBase!=null&&littleBase!=null&&thumbTip!=null;
+                }
                 lips=instance.AddComponent<LipSyncController>();
                 lips.Bind(voice);
                 actor.gameObject.SetActive(false);
@@ -130,7 +139,7 @@ public partial class Tavern : MonoBehaviour {
         var shade=Mat(new Color(.07f,.025f,.01f,.52f),3002);
         for(int i=0;i<3;i++){
             var g=glasses[i]=new GameObject("Хрусталь "+(i+1)).transform;
-            Turn(g,"Shadow",shade,0,0,.14f,0);
+            glassShadows[i]=Turn(g,"Shadow",shade,0,0,.14f,0);
             Turn(g,"Glass",clear,0,.004f,.084f,.004f,.09f,.016f,.118f,.262f,.11f,.262f,.08f,.04f,0,.04f);
             Turn(g,"Foot",brass,.085f,.006f,.091f,.016f,.09f,.023f);
             Turn(g,"Lip",brass,.118f,.253f,.119f,.262f,.109f,.262f);
@@ -210,15 +219,34 @@ public partial class Tavern : MonoBehaviour {
             if(drivesReaction)rigAnimator.SetInteger(reactionParameter,m.other);
             if(drivesAction)rigAnimator.SetInteger(actionParameter,s);
         }
+        var sip=s==DRINK?new DrinkPose(t,m.ate):default;
+        bool consumed=s==DRINK?sip.consumed:m.ate;
         for(int i=0;i<3;i++){
             var g=glasses[i];
-            bool visible=table&&!(s>=PICK&&s!=LIFT&&i==m.chosen)&&!(s>=DRINK&&i==m.other);
+            bool hers=s>=DRINK&&i==m.other;
+            bool visible=table&&!(s>=PICK&&i==m.chosen)&&(!hers||canHoldGlass&&!consumed);
             g.gameObject.SetActive(visible);if(!visible)continue;
             float lift=s==LIFT&&m.chosen==i?Mathf.SmoothStep(0,1,t):0;
+            g.localScale=Vector3.one;
+            glassShadows[i].gameObject.SetActive(lift==0&&(!hers||s!=DRINK||sip.grip==0));
             g.position=new Vector3(.43f*(i-1)*(1-lift),.795f+.32f*Mathf.Sin(lift*2.7f),-.78f-lift*1.44f);
             g.rotation=Quaternion.Euler(lift*43,0,-lift*9);
-            liquid[i].localScale=new Vector3(1,s==FILL?Mathf.Clamp01((f-i)*1.45f):1,1);
+            float amount=s==FILL?Mathf.Clamp01((f-i)*1.45f):hers?sip.remaining:1;
+            liquid[i].gameObject.SetActive(amount>0);
+            liquid[i].localScale=new Vector3(1,amount,1);
         }
+    }
+    // Sample the animated fingers after the Animator has evaluated this frame.
+    void LateUpdate(){
+        if(!canHoldGlass||exploring||m.paused||m.state!=DRINK||m.wheel)return;
+        var g=glasses[m.other];
+        if(!g.gameObject.activeSelf)return;
+        var sip=new DrinkPose(m.t,m.ate);
+        Vector3 palm=(indexBase.position+littleBase.position+2*thumbTip.position)*.25f;
+        g.rotation=Quaternion.Euler(sip.tilt,0,0);
+        // The large, touchable table glass scales to a 94 mm tumbler in hand.
+        g.localScale=Vector3.one*Mathf.Lerp(1,.36f,sip.grip);
+        g.position=Vector3.Lerp(g.position,palm-g.up*.047f,sip.grip);
     }
     void Pause(){
         m.paused=!m.paused;
@@ -330,7 +358,7 @@ public partial class Tavern : MonoBehaviour {
                 if(i>=m.spent)Icon(star,sx,441,i==k?42:25,i==k?new Color(1,.64f,.16f):Color.white);
             }
         }else for(int i=0;i<3;i++){
-            if(!glasses[i].gameObject.activeSelf||s==FILL)continue;
+            if(!glasses[i].gameObject.activeSelf||s==FILL||(s>=DRINK&&i==m.other))continue;
             Vector3 at=cam.WorldToScreenPoint(glasses[i].position+Vector3.up*.123f);
             float cx=Mathf.Clamp((at.x-safe.x)/scale,57,w-57);
             float cy=Mathf.Clamp((Screen.height-at.y-top)/scale,57,457);

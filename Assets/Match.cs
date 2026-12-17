@@ -8,6 +8,7 @@ public partial class Match {
  public int state,round,lives,mine,me,her,looks,swaps,chosen,other,spent,mark,remaining,ending,beat;
  public string talk="";
  public float t;
+ public const float DrinkSeconds=2.52f;
  public const int MENU=0,FILL=1,READY=2,LIFT=3,PICK=4,DRINK=5,REACT=6,VISIT=7,FALL=8,SPIN=9,RESULT=10,END=11,CREDITS=12,RECAP=13;
 
 string[] phrases = {"Ну что, сыграем?", "Ещё по одной?", "Теперь я!", "Ох, крепкая!", "Как водичка!", "Ой! Одним меньше.", "Кому выпадет метка?", "Пусто!", "Смотри внимательно.", "До встречи в полночь!", "Я так ждала тебя!", "Весь вечер только для нас.", "Не спеши. Я рядом.", "Ну, какую выберешь?", "Дай-ка угадаю…", "А теперь моя очередь!", "Ой, даже щёки горят!", "Ух! Вот это да!", "А мне понравилось.", "Сладко, как сироп.", "Ай, не повезло!", "Звёздочка моя…", "Посмотрим, кто счастливчик.", "Слышишь, как сердце стучит?", "Пронесло!", "Ничего! Ещё разок?", "Не отводи глаз.", "Доверься мне.", "Подглядываешь?", "Хитро придумано!", "Ладно, начнём сначала.", "Снова меняем?", "Ты ведь вернёшься завтра?", "Кажется, я немного устала…", "А теперь твоя смена!", "Забирай свой билет домой.", "А я тебе оставила леденец!", "Ты сегодня со мной, правда?", "До завтра, солнышко.", "Я буду ждать тебя здесь."} ;
@@ -69,7 +70,7 @@ public string[][] endings= {new string[]{"Вечный посетитель", "�
      if(!ate&&r<.11){go(VISIT);play(40);}else go(DRINK);
     }break;
     case VISIT:if(t>2.65)go(DRINK);break;
-    case DRINK:if(ate&&t>.58&&beat==0){play(41);beat=1;}if(t>2.52){her+=v[other];go(REACT);if(ate)talk="М-м-м…";else say(v[other]>=30?3:4);}break;
+    case DRINK:if(ate&&t>.58&&beat==0){play(41);beat=1;}if(t>DrinkSeconds){her+=v[other];go(REACT);if(ate)talk="М-м-м…";else say(v[other]>=30?3:4);}break;
     case REACT:if(t>1.85){if(her>=100)lose(true);else deal(false);}break;
     case SPIN:if(t>(mel?.96:1.75)){hit=spent==mark;go(RESULT);if(hit){if(mel)say(5);else talk="Минус сердечко!";}else say(7);}break;
     case RESULT:if(t>1.63){

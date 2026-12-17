@@ -7,6 +7,20 @@ class Program {
         if(!ok) throw new Exception(reason);
     }
     static void Main(){
+        float remaining=1;
+        for(int i=0;i<=100;i++){
+            float t=DrinkSeconds*(i/100f);
+            var pose=new DrinkPose(t,false);
+            Check(pose.grip>=0&&pose.grip<=1&&!pose.consumed,"glass stays visible");
+            Check(pose.remaining<=remaining&&pose.remaining>=0,"glass drains once");
+            remaining=pose.remaining;
+            if(i==0||i==100)Check(pose.grip==0&&pose.tilt==0,"glass rests on table");
+            if(i>=54&&i<=74)Check(pose.grip==1,"grip while drinking");
+            if(i==67)Check(pose.tilt==65,"glass tilted toward mouth");
+        }
+        Check(remaining==0,"empty after drinking");
+        Check(!new DrinkPose(DrinkSeconds*.65f,true).consumed&&
+              new DrinkPose(DrinkSeconds*.75f,true).consumed,"candy disappears during bite");
         var test=new Match();
         test.start(false);
         test.t=4;test.update();

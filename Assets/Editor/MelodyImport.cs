@@ -151,7 +151,7 @@ public static class MelodyImport {
         Route(Match.CREDITS,State("Welcome3"));
         for(int i=0;i<3;i++){
             Route(Match.PICK,State(new[]{"ConfidentPick","HesitantPick","PlayfulPick"}[i],1.65f),i);
-            Route(Match.DRINK,State(new[]{"DrinkCalm","DrinkSurprised","DrinkTired"}[i],2.52f),i);
+            Route(Match.DRINK,State(new[]{"DrinkCalm","DrinkSurprised","DrinkTired"}[i],Match.DrinkSeconds),i);
             Route(Match.REACT,State(new[]{"ReactionStrong","ReactionDizzy","ReactionAngry"}[i],1.85f),i,5);
             Route(Match.REACT,State(new[]{"ReactionSweet","ReactionEmbarrassed","ReactionLaugh"}[i],1.85f),i,4);
             var win=State("Victory"+(i+1),2.12f);
