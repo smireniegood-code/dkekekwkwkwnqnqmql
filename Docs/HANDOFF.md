@@ -34,3 +34,17 @@
 - Галерея и сравнение: `Reviews/README.md`, `Reviews/compare_before_after.jpg`, `Reviews/before/`, `Reviews/after/`, `Reviews/animations/`.
 - Следующие визуальные задачи: сгладить грани макушки/шлема волос, уточнить посадку волос на затылке, проверить контакт кистей с рюмкой и бутылкой в сцене Unity, проверить импорт 35 клипов и 39 ключей лица в Unity.
 - Авторизация GitHub: `GH_CONFIG_DIR=$HOME/.local/share/melody/github gh auth status` подтверждает аккаунт `smireniegood-code`; для `git push` нужен credential helper `gh auth git-credential` с этим `GH_CONFIG_DIR` (в глобальном git helper не настроен). Секреты в репозиторий не добавлять.
+
+## Актуальная точка продолжения · 17 декабря, 22:38 UTC
+
+Ветка `melody-pro-rebuild-20261217` продолжает `0dd69ef`. Рабочий скелет Kathleen сохранён. Основные коммиты — `0b9d07e` (веко, волосы, движения, FBX), `a2785ba` (игровая рюмка), `16d4677` (контрольные ракурсы). [14 кадров в отдельной ветке](https://github.com/smireniegood-code/dkekekwkwkwnqnqmql/tree/2d216091a7861be79653418c0bb1fb4df9f15f5a/Reviews). Встроенные в исходную ветку старые листы показывают предыдущую модель.
+
+Для повторной проверки из корня проекта в Blender 4.3.2 выполнить
+
+```bash
+blender -b SourceAssets/Melody/Melody.blend -t 1 --python-exit-code 1 -P Tools/Blender/check_deformations.py
+blender -b -t 1 --python-exit-code 1 -P Tools/Blender/validate_melody.py
+blender -b SourceAssets/Melody/Melody.blend -t 1 --python-exit-code 1 -P Tools/Blender/render_melody.py -- --suite --sip --samples=8 --out="$HOME/melody-tests/dec17/repeat"
+```
+
+Следующий шаг — проверить три глотка в редакторе Unity 2022.3.62f1. Проверить захват и возврат к каждой позиции, паузу в середине глотка, секретный укус, повторный розлив, направление взгляда и мимику. Отдельно доработать бутылку в Pour и позу IdleCheeks. Для Android в Actions ещё нужны UNITY_LICENSE и UNITY_PASSWORD. Секреты в документацию и чат не помещать.

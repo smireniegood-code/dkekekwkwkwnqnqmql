@@ -1,6 +1,7 @@
 # Melody — контрольные рендеры и галерея
+> [Актуальные 14 ракурсов и кадры глотка](https://github.com/smireniegood-code/dkekekwkwkwnqnqmql/tree/2d216091a7861be79653418c0bb1fb4df9f15f5a/Reviews). Ниже сохранена галерея до правок века, волос и захвата.
 
-Все изображения получены из текущей модели `SourceAssets/Melody/Melody.blend` и
+Изображения ниже получены из предыдущей версии модели `SourceAssets/Melody/Melody.blend` и
 экспортированы в `Assets/Characters/Melody/Melody.fbx` (7 сеток, 75 костей,
 39 лицевых ключей, 35 действий).
 
