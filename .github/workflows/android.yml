@@ -1,5 +1,13 @@
 name: Melody Android
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [melody-rework]
+    paths:
+      - 'Assets/**'
+      - 'Packages/**'
+      - 'ProjectSettings/**'
+      - '.github/workflows/android.yml'
 permissions:
   contents: read
 jobs:

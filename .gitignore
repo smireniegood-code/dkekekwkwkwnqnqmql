@@ -9,3 +9,6 @@
 *.apk
 /Tests/bin/
 /Tests/obj/
+__pycache__/
+*.blend1
+/Reviews/frames/

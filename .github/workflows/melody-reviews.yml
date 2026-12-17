@@ -1,0 +1,66 @@
+name: Melody character review
+on:
+  workflow_dispatch:
+  push:
+    branches: [melody-rework]
+    paths:
+      - 'SourceAssets/Melody/**'
+      - 'Assets/Characters/Melody/**'
+      - 'Tools/Blender/render_melody.py'
+      - 'Tools/Blender/check_deformations.py'
+      - 'Tools/Blender/validate_melody.py'
+      - '.github/workflows/melody-reviews.yml'
+concurrency:
+  group: melody-character-review
+  cancel-in-progress: false
+jobs:
+  review:
+    if: github.ref == 'refs/heads/melody-rework'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Blender 4.3.2
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSLO --retry 3 https://download.blender.org/release/Blender4.3/blender-4.3.2-linux-x64.tar.xz
+          echo '4da1c956673c0485e63054e563ee69198cc8f80d8157dd7592dffc8a6a5592e6  blender-4.3.2-linux-x64.tar.xz' | sha256sum -c
+          tar xf blender-4.3.2-linux-x64.tar.xz
+          echo "$RUNNER_TEMP/blender-4.3.2-linux-x64" >> "$GITHUB_PATH"
+      - name: Check production model and FBX
+        run: |
+          blender -b SourceAssets/Melody/Melody.blend -t 2 --python-exit-code 1 -P Tools/Blender/check_deformations.py
+          blender -b -t 2 --python-exit-code 1 -P Tools/Blender/validate_melody.py
+      - name: Render production model
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir -p Reviews
+          blender -b "$GITHUB_WORKSPACE/SourceAssets/Melody/Melody.blend" -t 2 --python-exit-code 1 -P "$GITHUB_WORKSPACE/Tools/Blender/render_melody.py" -- --suite
+          for shot in 01_Front 02_Side 03_ThreeQuarter 04_Back 05_Face 06_Hair 07_Outfit 08_Expressions 09_Hands 13_Reaction; do
+            test -s "Reviews/$shot.png"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Melody-renders
+          path: ${{ runner.temp }}/Reviews/*.png
+          if-no-files-found: error
+      - uses: actions/checkout@v4
+        with:
+          ref: melody-reviews
+          path: review-branch
+      - name: Publish reviewed views
+        working-directory: review-branch
+        run: |
+          mkdir -p Reviews
+          cp "$RUNNER_TEMP"/Reviews/*.png Reviews/
+          git config --local user.name 'Melody Studio'
+          git config --local user.email 'melody@localhost'
+          git add Reviews/*.png
+          if ! git diff --cached --quiet; then
+            git commit -m "Render Melody from $GITHUB_SHA"
+            git push origin HEAD:refs/heads/melody-reviews
+          fi

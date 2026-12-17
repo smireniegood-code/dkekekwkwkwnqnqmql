@@ -22,6 +22,9 @@ public partial class Tavern : MonoBehaviour {
     Material portrait;
     Transform actor,room,rig;
     Animator rigAnimator;
+    bool drivesAction, drivesReaction;
+    static readonly int actionParameter=Animator.StringToHash("Action");
+    static readonly int reactionParameter=Animator.StringToHash("Reaction");
     bool mute;
     int frame=-1;
     float focus;
@@ -105,6 +108,9 @@ public partial class Tavern : MonoBehaviour {
                 System.Array.Exists(animator.parameters,p=>p.name=="Drunkenness" && p.type==AnimatorControllerParameterType.Float) &&
                 System.Array.Exists(animator.parameters,p=>p.name=="Pose" && p.type==AnimatorControllerParameterType.Int)){
                 rig=instance.transform;rigAnimator=animator;
+                var parameters=animator.parameters;
+                drivesAction=System.Array.Exists(parameters,p=>p.nameHash==actionParameter && p.type==AnimatorControllerParameterType.Int);
+                drivesReaction=System.Array.Exists(parameters,p=>p.nameHash==reactionParameter && p.type==AnimatorControllerParameterType.Int);
                 animator.applyRootMotion=false;
                 lips=instance.AddComponent<LipSyncController>();
                 lips.Bind(voice);
@@ -146,6 +152,7 @@ public partial class Tavern : MonoBehaviour {
                 lips.horizontal=lips.down=lips.drunkenness=0;
                 lips.pose=0;
                 rigAnimator.speed=hallPaused?0:1;
+                if(drivesAction)rigAnimator.SetInteger(actionParameter,MENU);
             }
             return;
         }
@@ -200,6 +207,8 @@ public partial class Tavern : MonoBehaviour {
             rig.rotation=Quaternion.Euler(0,180,0);
             rigAnimator.SetFloat("Drunkenness",Mathf.Clamp01(m.her/100f),.18f,dt);
             rigAnimator.SetInteger("Pose",n);
+            if(drivesReaction)rigAnimator.SetInteger(reactionParameter,m.other);
+            if(drivesAction)rigAnimator.SetInteger(actionParameter,s);
         }
         for(int i=0;i<3;i++){
             var g=glasses[i];

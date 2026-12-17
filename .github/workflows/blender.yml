@@ -3,7 +3,7 @@ on:
   push:
     branches: [melody-rework]
     paths:
-      - 'Tools/Blender/**'
+      - 'Tools/Blender/melody.py'
       - '.github/workflows/blender.yml'
   workflow_dispatch:
 permissions:

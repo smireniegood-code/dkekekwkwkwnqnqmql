@@ -7,6 +7,7 @@ using System.IO;
 public static class PubBuild {
     [MenuItem("Melody/Prepare pub")]
     public static void Scene() {
+        MelodyImport.Prepare();
         ConfigureAndroidOrientation();
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         new GameObject("Midnight").AddComponent<Tavern>();
