@@ -1,5 +1,5 @@
 using System;
-public class Match {
+public partial class Match {
  public Random rng=new Random();
  public Action<int> play=delegate{};
  public bool paused,wheel,peek,secret,ate,mel,passed,hit,mogg;
@@ -17,19 +17,34 @@ public string[][] sceneLines = {new string[]{"Мелодия закрывает 
 int[] melody = {659, 740, 784, 988, 880, 784, 740, 587, 523, 659, 784, 1047, 988, 880, 784, 659, 554, 659, 740, 880, 784, 740, 659, 494, 523, 587, 659, 784, 740, 587, 494, 392} ;
 public string[][] endings= {new string[]{"Вечный посетитель", "Мелодия закрывает бар, но оставляет ваш стакан на стойке. На дне проступает надпись «До завтра»."}, new string[]{"Последний заказ", "Мелодия засыпает на стойке. Из-под её ладони выкатывается золотой жетон. За дверью уже рассвет."}, new string[]{"По ту сторону зеркала", "Последняя звезда гаснет. В зеркале за стойкой вы видите себя в форме бармена. «Твоя смена!»"}, new string[]{"Билет домой", "Фантомный дробовик рассыпается искрами. Мелодия подбрасывает монету, и в витраже открывается выход."}, new string[]{"Сладкий секрет", "Мелодия признаётся, что стопки сделаны из леденцов. На прощание она прячет одну вам в карман."}} ;  public void say(int k){
    int i=k+20;
-   if(k<12){int[] a=choices[k];do{i=a[rng.Next(a.Length)];}while(i==lastLine[k]);lastLine[k]=i;}
+   if(k<12){int[] a=choices[k];do{i=a[Next(a.Length)];}while(i==lastLine[k]);lastLine[k]=i;}
    talk=phrases[i];play(i);
   }
-  public void go(int s){state=s;t=0;}
-  public void home(){paused=false;play(-1);go(MENU);}
-  public void start(bool r){wheel=r;secret=paused=false;lives=9;mine=1;round=0;reset();}
-  public void reset(){looks=1;swaps=me=her=0;deal(false);}
+  public void go(int s){state=s;t=0;if(s==READY)Save();}
+  public void home(){Save();paused=false;play(-1);go(MENU);}
+  public void start(bool r){start(r,rng.Next());}
+  public void start(bool r,int seed){
+   Seed(seed);Array.Clear(lastLine,0,lastLine.Length);
+   ate=mel=passed=hit=mogg=false;
+   beat=spent=mark=remaining=chosen=other=ending=energy=0;
+   for(int i=0;i<3;i++)hand[i]=-1;
+   wheel=r;secret=paused=false;lives=9;mine=1;round=0;reset();Save();}
+  public void reset(){looks=1;swaps=me=her=awarded=0;if(!wheel&&(profile.events&32)!=0)swaps++;deal(false);}
   public void deal(bool replace){
-   peek=false;if(!replace)round++;
-   if(wheel){spent=0;mark=rng.Next(6);passed=false;go(READY);say(6);return;}
+   peek=false;hint="";if(!replace)round++;
+   if(wheel){spent=0;mark=Next(6);passed=false;say(6);go(READY);return;}
    Array.Clear(known,0,3);
-   v[0]=5+5*rng.Next(3);v[1]=20+5*rng.Next(2);v[2]=30+5*rng.Next(3);
-   for(int i=2;i>0;i--){int j=rng.Next(i+1),a=v[i];v[i]=v[j];v[j]=a;}
+   if(!replace)DealCards();
+   previous=-1;
+   v[0]=5+5*Next(3);v[1]=20+5*Next(2);v[2]=30+5*Next(3);
+   for(int i=2;i>0;i--){int j=Next(i+1),a=v[i];v[i]=v[j];v[j]=a;}
+   if(profile.chapter>=2 && round%3==0){
+    for(int i=0;i<3;i++)v[i]+=5;
+    hint="Полночь  +5 во всех рюмках";
+   }else if(!replace && profile.chapter>=3 && round%2==0){
+    energy=Math.Max(0,energy-1);
+    hint="Туман  −1 энергия";
+   }
    go(FILL);say(replace?11:round==1?0:1);
   }
   public void spin(bool opponent){
@@ -37,19 +52,20 @@ public string[][] endings= {new string[]{"Вечный посетитель", "�
   }
   public void lose(bool opponent){
    mel=opponent;if(mel)lives--;else mine--;
-   mogg=mel&&!wheel&&rng.NextDouble()<.05;go(FALL);
+   mogg=mel&&!wheel&&Next(100000)/100000.0<.05;go(FALL);
   }
   public float pourTime(){return round==1?.66f:.48f;}
   public void update(){
+   if(paused)return;
    switch(state){
     case FILL:if(t>.36+3*pourTime())go(READY);break;
     case LIFT:if(t>1.05){
      int old=me;me+=v[chosen];if(me>=100){lose(false);break;}
-     for(int n=30;n<=60;n+=30)if(old<n&&me>=n){looks++;swaps++;}
+     for(int n=30;n<=60;n+=30)if(old<n&&me>=n&&awarded<n){looks++;swaps++;awarded=n;}
      go(PICK);known[other]=true;say(2);
     }break;
     case PICK:if(t>1.65){
-     double r=rng.NextDouble();ate=r<.03;secret|=ate;beat=0;
+     double r=Next(100000)/100000.0;ate=r<.03;secret|=ate;beat=0;
      if(!ate&&r<.11){go(VISIT);play(40);}else go(DRINK);
     }break;
     case VISIT:if(t>2.65)go(DRINK);break;
@@ -58,11 +74,11 @@ public string[][] endings= {new string[]{"Вечный посетитель", "�
     case SPIN:if(t>(mel?.96:1.75)){hit=spent==mark;go(RESULT);if(hit){if(mel)say(5);else talk="Минус сердечко!";}else say(7);}break;
     case RESULT:if(t>1.63){
      if(hit)lose(mel);
-     else{spent++;if(remaining-->0)spin(true);else{go(READY);talk="Теперь твой ход.";}}
+     else{spent++;if(remaining-->0)spin(true);else{talk="Теперь твой ход.";go(READY);}}
     }break;
     case FALL:if(t>(mel?3.12:2.12)+(mogg?1.55:0)){
-     if(lives*mine==0){ending=secret?4:(wheel?2:0)+(lives==0?1:0);go(END);beat=-1;}
-     else{if(!wheel)round=0;reset();}
+     if(lives*mine==0){ending=secret?4:(wheel?2:0)+(lives==0?1:0);go(END);beat=-1;Finish();}
+     else{if(!wheel)round=0;reset();Save();}
     }break;
     case END:if(t>3.65&&beat<0){say(12+ending);beat=0;}if(t>6.5)credits();break;
     case CREDITS:if(t>8.6&&beat<0){say(9);beat=0;}if(t>12.2)go(RECAP);break;
@@ -71,14 +87,14 @@ public string[][] endings= {new string[]{"Вечный посетитель", "�
   public void credits(){play(-1);go(CREDITS);beat=-1;}
 
  public void choose(int i){
-    if(wheel||state!=READY||paused)return;
-    if(peek){if(!known[i]){known[i]=true;looks--;peek=false;say(10);}}
-    else{chosen=i;other=(i+1+rng.Next(2))%3;known[i]=true;go(LIFT);}
+    if(wheel||state!=READY||paused||i<0||i>2)return;
+    if(peek){if(!known[i]){known[i]=true;looks--;peek=false;say(10);Save();}}
+    else{chosen=i;other=(i+1+Next(2))%3;known[i]=true;go(LIFT);}
  }
  public void card(bool right){
     if(state!=READY||paused)return;
     if(wheel){if(!right||!passed){passed|=right;remaining=right?0:2;spin(right);}}
-    else if(right&&swaps>0){swaps--;deal(true);}
+    else if(right&&swaps>0){swaps--;deal(true);Save();}
     else if(!right&&looks>0)peek=!peek;
  }
 }

@@ -1,4 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
  <PropertyGroup><TargetFramework>net8.0</TargetFramework><OutputType>Exe</OutputType></PropertyGroup>
- <ItemGroup><Compile Include="../Assets/Match.cs"/></ItemGroup>
+ <ItemGroup><Compile Include="../Assets/Match.cs"/><Compile Include="../Assets/Duel.cs"/><Compile Include="../Assets/Ability.cs"/><Compile Include="../Assets/SaveManager.cs"/></ItemGroup>
 </Project>
