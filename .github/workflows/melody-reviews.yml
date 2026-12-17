@@ -14,7 +14,9 @@ on:
       - 'Tools/Blender/create_animations.py'
       - 'Tools/Blender/export_melody.py'
       - 'Tools/Blender/render_melody.py'
+      - 'Tools/Blender/render_sip.py'
       - 'Tools/Blender/check_deformations.py'
+      - 'Tools/Blender/check_sip.py'
       - 'Tools/Blender/validate_melody.py'
       - '.github/workflows/melody-reviews.yml'
 concurrency:
@@ -46,8 +48,8 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: |
           mkdir -p Reviews
-          blender -b "$GITHUB_WORKSPACE/SourceAssets/Melody/Melody.blend" -t 2 --python-exit-code 1 -P "$GITHUB_WORKSPACE/Tools/Blender/render_melody.py" -- --suite
-          for shot in 01_Front 02_Side 03_ThreeQuarter 04_Back 05_Face 06_Hair 07_Outfit 08_Expressions 09_Hands 13_Reaction; do
+          blender -b "$GITHUB_WORKSPACE/SourceAssets/Melody/Melody.blend" -t 2 --python-exit-code 1 -P "$GITHUB_WORKSPACE/Tools/Blender/render_melody.py" -- --suite --sip
+          for shot in 01_Front 02_Side 03_ThreeQuarter 04_Back 05_Face 06_Hair 07_Outfit 08_Expressions 09_Hands 13_Reaction 14_DrinkCalm 15_DrinkCalm 16_DrinkSurprised 17_DrinkTired; do
             test -s "Reviews/$shot.png"
           done
       - uses: actions/upload-artifact@v4

@@ -41,6 +41,8 @@ def shot(name,a=0,z=1.38,width=1.45):
 if 'Kathleen.blend' in bpy.data.filepath: shot('00_Kathleen',width=1.95)
 else:
     # Direct normal ramp, deterministic studio key, no noisy indirect samples.
+    # This emission-only pass needs edge sampling but no indirect light denoiser.
+    s.cycles.use_denoising=False
     s.cycles.samples=samples or 32
     for a in bpy.data.materials:
         if not a.use_nodes:continue
@@ -75,8 +77,9 @@ else:
         link(mix.outputs[0],emit.inputs[0])
         emit.inputs[1].default_value=1.6 if 'Emission' in a.name or 'Clip' in a.name else 1
         link(emit.outputs[0],nodes.get('Material Output').inputs[0])
-    shot('05_Face',0,1.544,.775)
-    shot('03_ThreeQuarter',.63,1.39,1.46)
+    if '--sip' not in args or '--suite' in args:
+        shot('05_Face',0,1.544,.775)
+        shot('03_ThreeQuarter',.63,1.39,1.46)
     rig=bpy.data.objects['Armature']
     keys=bpy.data.objects['Broadside_4298'].data.shape_keys.key_blocks
     def pose(action,frame):
@@ -97,6 +100,9 @@ else:
         pose('ReactionHappy',31)
         keys['Happy'].value=.68
         shot('13_Reaction',-.1,1.415,1.37)
+        keys['Happy'].value=0
+    if '--sip' in args:
+        exec(Path(__file__).with_name('render_sip.py').read_text())
     if '--reel' in args:
         s.render.resolution_percentage=40
         s.render.use_persistent_data=True
