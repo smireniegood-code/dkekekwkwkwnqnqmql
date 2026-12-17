@@ -6,6 +6,13 @@ on:
     paths:
       - 'SourceAssets/Melody/**'
       - 'Assets/Characters/Melody/**'
+      - 'Tools/Blender/adapt_melody.py'
+      - 'Tools/Blender/bind_jacket_trim.py'
+      - 'Tools/Blender/create_hair.py'
+      - 'Tools/Blender/create_outfit.py'
+      - 'Tools/Blender/create_expressions.py'
+      - 'Tools/Blender/create_animations.py'
+      - 'Tools/Blender/export_melody.py'
       - 'Tools/Blender/render_melody.py'
       - 'Tools/Blender/check_deformations.py'
       - 'Tools/Blender/validate_melody.py'

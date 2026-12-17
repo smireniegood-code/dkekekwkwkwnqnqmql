@@ -24,8 +24,8 @@ def mat(name,c,glow=0):
     n.inputs['Emission Color'].default_value=(*c,1)
     n.inputs['Emission Strength'].default_value=glow
     return a
-hair=mat('Hair',(.006,.048,.73),.16)
-blue=mat('HairShadow',(.004,.012,.27),.15)
+hair=mat('Hair',(.006,.058,.78),.16)
+blue=mat('HairShadow',(.006,.055,.5),.15)
 glint=mat('HairLight',(.006,.22,1),.3)
 cloth=mat('Clothes',(.009,.015,.037))
 glove=mat('Gloves',(.004,.007,.015))
@@ -44,11 +44,21 @@ img=bpy.data.images['Model_4298_Mat1_Albedo.png']
 p=np.array(img.pixels[:],dtype='f').reshape(1024,1024,4)[::-1]
 y,x=np.indices((1024,1024),dtype='f')*(450/1024)
 skin=(x<228)&(y<132)
-blush=np.exp(-((abs(x-95)-22)/9)**2-((y-86)/5)**2)
+blush=np.exp(-((abs(x-95)-22)/9)**2-((y-86)/5)**2)*.85
 p[skin,:3]=np.stack([1-.02*blush,.936-.21*blush,.947-.14*blush],axis=-1)[skin]
+px=450/1024
 dx=abs(x-96.1)
-p[(dx<6.7)&(abs(y-(96.45-.023*dx**2))<1.10)]=(.22,.065,.132,1)
-p[(dx>6)&(dx<22)&(abs(y-(65.5-.24*(dx-6)))<.49)]=(.06,.046,.16,1)
+curve=96.45-.023*dx**2
+half=1.05*(1-.6*(np.minimum(dx,7.2)/7.2)**2)
+mouth=np.clip((half+px*.5-abs(y-curve))/px,0,1)*np.clip((7.2+px*.5-dx)/px,0,1)*skin
+p[...,:3]=p[...,:3]*(1-mouth[...,None])+np.array((.22,.065,.132))*mouth[...,None]
+p[skin,3]=1
+brow_y=65.5-.24*(dx-6)
+brow_half=.78*np.sqrt(np.clip(1-((dx-14)/8)**2,0,1))
+brow=np.clip((brow_half+px*.5-abs(y-brow_y))/px,0,1)
+brow*=np.clip((22+px*.5-dx)/px,0,1)*np.clip((dx-6+px*.5)/px,0,1)*skin
+p[...,:3]=p[...,:3]*(1-brow[...,None])+np.array((.06,.046,.16))*brow[...,None]
+p[skin,3]=1
 p[(abs(x-96)<.83)&(abs(y-86)<.52)]=(.89,.68,.67,1)
 for cx,cy in [(376,40),(424,51)]:
     u=(x-cx)/16;v=(y-cy)/16
@@ -127,6 +137,10 @@ for material in [hair,blue,glint,clip,cloth,trim]:
     bpy.context.view_layer.objects.active=parts[0]
     bpy.ops.object.join()
     bpy.context.object.name=material.name
+from bind_jacket_trim import bind_jacket_trim
+rebound=bind_jacket_trim(body,bpy.data.objects['MelodyEmission'])
+assert rebound>1000,rebound
+print('Rebound',rebound,'jacket trim vertices to cloth weights')
 if (tools/'create_animations.py').exists():import create_animations
 bpy.context.preferences.filepaths.save_version=0
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'Melody.blend'),compress=True)

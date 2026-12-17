@@ -1,6 +1,11 @@
 import bpy,math,sys
 from mathutils import Vector
 from pathlib import Path
+args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
+only={name for a in args if a.startswith('--only=') for name in a[7:].split(',') if name}
+samples=next((int(a[10:]) for a in args if a.startswith('--samples=')),None)
+out=Path(next((a[6:] for a in args if a.startswith('--out=')),'Reviews')).resolve()
+out.mkdir(parents=True,exist_ok=True)
 s=bpy.context.scene
 s.render.engine='CYCLES'
 s.cycles.samples=3
@@ -26,16 +31,17 @@ light((1,2,3),85,(1,.9,.85))
 light((-2,1,1.6),50,(.64,.8,1))
 light((-.5,-1,2),90,(.4,.65,1))
 def shot(name,a=0,z=1.38,width=1.45):
+    if only and name not in only:return
     v=Vector((math.sin(a)*3,math.cos(a)*3,.1))
     cam.location=Vector((0,0,z))+v
     cam.rotation_euler=(-v).to_track_quat('-Z','Y').to_euler()
     cam.data.ortho_scale=width
-    s.render.filepath=str(Path('Reviews',name+'.png').absolute())
+    s.render.filepath=str(out/(name+'.png'))
     bpy.ops.render.render(write_still=True)
 if 'Kathleen.blend' in bpy.data.filepath: shot('00_Kathleen',width=1.95)
 else:
     # Direct normal ramp, deterministic studio key, no noisy indirect samples.
-    s.cycles.samples=32
+    s.cycles.samples=samples or 32
     for a in bpy.data.materials:
         if not a.use_nodes:continue
         nodes=a.node_tree.nodes
@@ -76,7 +82,7 @@ else:
     def pose(action,frame):
         rig.animation_data.action=bpy.data.actions[action]
         s.frame_set(frame)
-    if '--suite' in sys.argv:
+    if '--suite' in args:
         shot('01_Front',0,.87,3.24)
         shot('02_Side',math.pi/2,1.35,1.56)
         shot('04_Back',math.pi,1.35,1.56)
@@ -91,7 +97,7 @@ else:
         pose('ReactionHappy',31)
         keys['Happy'].value=.68
         shot('13_Reaction',-.1,1.415,1.37)
-    if '--reel' in sys.argv:
+    if '--reel' in args:
         s.render.resolution_percentage=40
         s.render.use_persistent_data=True
         s.cycles.samples=1
