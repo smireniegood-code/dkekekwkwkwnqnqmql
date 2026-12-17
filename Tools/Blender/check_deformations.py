@@ -1,12 +1,21 @@
 """Run inside Melody.blend. Check rig, weights, shape keys and baked actions."""
 import bpy
 import numpy as np
+from pathlib import Path
+import sys
+sys.path.insert(0,str(Path(__file__).parent))
+from check_sip import check_sip
 
 scene = bpy.context.scene
 rig = bpy.data.objects['Armature']
 body = bpy.data.objects['Broadside_4298']
 assert body.find_armature() == rig
 assert len(bpy.data.actions) == 35
+
+# The mouth lining shares the glove material. No eye or cheek may use it.
+for face in body.data.polygons:
+    if body.data.materials[face.material_index].name == 'MelodyGloves':
+        assert all(body.data.vertices[i].co.z < 1.50 for i in face.vertices), face.index
 
 meshes = [o for o in rig.children if o.type == 'MESH']
 assert body in meshes and len(meshes) >= 7, [o.name for o in meshes]
@@ -37,8 +46,11 @@ def xyz_of(mesh):
     mesh.vertices.foreach_get('co', out.ravel())
     return out
 
+
 for clip in sorted(bpy.data.actions, key=lambda a: a.name):
     rig.animation_data.action = clip
+    if clip.name.startswith('Drink'):
+        check_sip(scene,rig,clip)
     first, last = clip.frame_range
     baseline = {}
     peak = 0.0

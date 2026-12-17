@@ -1,6 +1,6 @@
 """Bake local-space FK clips from a two-bone wrist solver on Kathleen's bind skeleton."""
 import bpy
-from math import sin, pi, sqrt, radians
+from math import cos, sin, pi, sqrt, radians
 from mathutils import Quaternion, Vector, Euler
 
 rig = bpy.data.objects['Armature']
@@ -58,6 +58,33 @@ def ramp(t,l,r):
     return x*x*(3-2*x)
 
 
+def align_sip(target, curl, roll, frame, t):
+    # Match the rim of the scaled Tavern glass to the mouth in head space.
+    # The hand centre changes with finger curl and wrist rotation.
+    weight = ramp(t,.37,.54)*(1-ramp(t,.75,.91))
+    if not weight:
+        return
+    angle = radians(65*ramp(t,.48,.64)*(1-ramp(t,.74,.87)))
+    c, s = cos(angle), sin(angle)
+    rim = Vector((0, -.047*s-.043*c, .047*c-.043*s))
+    goal = None
+    for _ in range(5):
+        scene.frame_set(frame)
+        grip = (pose['RightHandIndex1'].head + pose['RightHandPinky1'].head +
+                2*pose['RightHandThumb3'].head)/4
+        if goal is None:
+            head = pose['Head']
+            mouth = head.matrix @ head.bone.matrix_local.inverted() @ Vector((0,.109,1.467))
+            goal = grip.lerp(mouth-rim, weight)
+        error = goal-grip
+        if error.length < .0005:
+            break
+        shoulder = pose['RightArm'].parent
+        rotation = shoulder.matrix.to_quaternion() @ basis[shoulder.name].inverted()
+        target = target + rotation.inverted() @ error
+        limb('Right',1,target,curl,roll,frame)
+
+
 def clip(name,seconds,kind,index,params=(0,0,0,0,0)):
     end = round(seconds*30)
     action = bpy.data.actions.new(name)
@@ -109,7 +136,10 @@ def clip(name,seconds,kind,index,params=(0,0,0,0,0)):
                 curl -= 9*reach
                 roll = (38+12*index)*reach
             elif kind in ('pick','sip','pour') and s>0:
-                dest = Vector(((index-1)*.112,.36,-.185))
+                # The right shoulder is offset from centre. Positive X is
+                # screen left, and PlayfulPick is routed to the last glass.
+                slot = min(index,2)
+                dest = Vector((.136-.202*slot,.36,-.185))
                 if kind=='pick':
                     dest.x += .048*sin((index+1)*pi*t)*reach
                 if kind=='sip':
@@ -127,6 +157,8 @@ def clip(name,seconds,kind,index,params=(0,0,0,0,0)):
                 target = rest.lerp(Vector((s*(.08+index%3*.033),.29,-.245+lift*(1 if s>0 else .7))),reach)
                 curl += grip*reach
             limb(side,s,target,curl,roll,frame)
+            if kind=='sip' and s>0:
+                align_sip(target,curl,roll,frame,t)
     for curve in action.fcurves:
         for pt in curve.keyframe_points:
             pt.interpolation = 'BEZIER'

@@ -59,7 +59,8 @@ brow=np.clip((brow_half+px*.5-abs(y-brow_y))/px,0,1)
 brow*=np.clip((22+px*.5-dx)/px,0,1)*np.clip((dx-6+px*.5)/px,0,1)*skin
 p[...,:3]=p[...,:3]*(1-brow[...,None])+np.array((.06,.046,.16))*brow[...,None]
 p[skin,3]=1
-p[(abs(x-96)<.83)&(abs(y-86)<.52)]=(.89,.68,.67,1)
+nose=np.exp(-((x-96)/.72)**2-((y-86)/.59)**2)
+p[...,:3]+=nose[...,None]*np.array((-.11,-.26,-.28))
 for cx,cy in [(376,40),(424,51)]:
     u=(x-cx)/16;v=(y-cy)/16
     u,v=-v,u
@@ -81,12 +82,27 @@ m.materials[1]=cloth
 eyes=m.materials[0].copy()
 eyes.name='MelodyEyes'
 for a in [hair,glove,eyes,blue]:m.materials.append(a)
+# Mouth and cheek vertices are interleaved in the source VRM. Follow the
+# separate inner-mouth islands so the dark lining never spills onto an eyelid.
+links=[[] for _ in m.vertices]
+for edge in m.edges:
+    a,b=edge.vertices
+    links[a].append(b)
+    links[b].append(a)
+inside=set()
+pending=[2136,2151,2821,2848,2959,2971]
+while pending:
+    i=pending.pop()
+    if i not in inside:
+        inside.add(i)
+        pending.extend(links[i])
+assert len(inside)==360 and all(m.vertices[i].co.z<1.50 for i in inside)
 for f in m.polygons:
     i=min(f.vertices)
     if 3361<=i<3967:f.material_index=2
     elif 142<=i<1658:f.material_index=3
     elif 3073<=i<3361:f.material_index=4
-    elif 2136<=i<2200 or 2821<=i<3073:f.material_index=3
+    elif i in inside:f.material_index=3
     elif i<102:f.material_index=5
 def loft(name,rows,material,bone,sides=12):
     # Rows are center, two radius vectors, optional deform weights.

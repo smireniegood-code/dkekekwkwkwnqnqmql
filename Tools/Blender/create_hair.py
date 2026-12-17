@@ -10,7 +10,7 @@ for sign in [-1,1]:
         bone.parent=rig.data.edit_bones[parent]
         parent=bone.name
 bpy.ops.object.mode_set(mode='OBJECT')
-def lock(points,color=hair,sign=1,chain=False):
+def lock(points,color=hair,sign=1,chain=False,swept=False):
     rows=[]
     for j in range(len(points)-1):
         a,b,c,d=[Vector(points[max(0,min(i,len(points)-1))]) for i in [j-1,j,j+1,j+2]]
@@ -23,18 +23,32 @@ def lock(points,color=hair,sign=1,chain=False):
                 u=min(3,max(0,(1.64-z)/.146));idx=min(2,int(u))
                 names=['Head']+['Tress%d_%d'%(sign,i) for i in range(3)]
                 weights={names[idx]:1-(u-idx),names[idx+1]:u-idx}
-            rows.append(((sign*x,y,z),(w,0,0),(0,w*.51,0),weights))
+            u=(w,0,0)
+            if swept:
+                # Keep the strand thick when the tip sweeps out horizontally.
+                dx,_,dz,_=.5*((c-a)+2*(2*a-5*b+4*c-d)*t+3*(-a+3*b-3*c+d)*t*t)
+                u=Vector((-dz,0,sign*dx)).normalized()*w
+            rows.append(((sign*x,y,z),u,(0,w*.51,0),weights))
     loft('Silk',rows,color,'Head',10)
-lock([(-.016,.002,1.72,.019),(-.009,.081,1.706,.043),(0,.121,1.65,.037),(.005,.134,1.589,.022),(.018,.138,1.526,.001)])
+lock([(-.016,.002,1.72,.019),(-.009,.081,1.706,.043),(0,.121,1.65,.037),(.009,.134,1.589,.022),(.026,.138,1.526,.001)])
+# Overlap the two rear fans at the nape, tapering into a separate centre lock.
+lock([(0,-.045,1.698,.04),(.002,-.108,1.63,.068),(.004,-.139,1.534,.058),
+      (-.005,-.151,1.403,.044),(.014,-.174,1.263,.001)],hair,1,True)
 for sgn in [-1,1]:
     lock([(0,-.015,1.716,.04),(.047,.048,1.706,.058),(.077,.095,1.644,.049),(.108,.105,1.558,.026),(.105,.11,1.437+.014*sgn,.001)],hair,sgn)
     lock([(.021,.048,1.714,.015),(.062,.106,1.674,.023),(.1,.118,1.607,.013),(.126,.112,1.506,.001)],blue,sgn)
     lock([(.024,.068,1.718,.001),(.05,.101,1.697,.006),(.088,.125,1.635,.0005)],glint,sgn)
     for k in range(3):
-        lock([(.028,-.012,1.708,.039),(.098,.033,1.662,.046),(.136,.04,1.603-.035*k,.03),(.198-.009*k,.02,1.59-.05*k+.012*sgn,.001)],hair if k!=1 else blue,sgn)
+        lock([(.03,.004,1.687,.019),(.092,.044,1.66-.016*k,.034),
+              (.137,.056,1.603-.033*k,.021-.002*k),
+              (.183-.006*k,.048,1.576-.042*k+.006*sgn,.012-.002*k),
+              (.226-.015*k,.035,1.578-.057*k+.008*sgn,.0005)],
+             hair if k!=1 else blue,sgn,swept=True)
     for k in range(4):
         lock([(.02,-.05,1.706,.041),(.099,-.064,1.644,.055),(.123+k*.007,-.126+k*.046,1.526,.034),(.145+k*.008,-.16+k*.057,1.422,.026),(.222+k*.006,-.158+k*.027,1.284,.031),(.254,-.153+k*.019,1.184+.018*sgn,.023),(.21,-.141,1.108+.028*k,.001)],hair,sgn,True)
-    lock([(.025,-.03,1.69,.06),(.07,-.101,1.61,.062),(.062,-.122,1.48,.066),(.084,-.146,1.25,.04),(.078,-.162,1.14,.001)],blue,sgn,True)
+    lock([(.025,-.03,1.69,.06),(.07,-.101,1.61,.062),(.062,-.122,1.48,.066),(.084,-.146,1.25,.04),(.078,-.162,1.14,.001)],hair,sgn,True)
+    lock([(.012,-.034,1.711,.016),(.05,-.103,1.663,.034),(.076,-.143,1.546,.034),
+          (.092,-.152,1.412,.021),(.071,-.166,1.33+.045*sgn,.0005)],blue,sgn,True)
 for x,y,z,r in [(-.078,.118,1.69,.024),(-.116,.113,1.653,.019)]:
     pts=[Vector((x+r*cos(a),y,z+r*sin(a))) for a in [.1,2.194,4.289]]
     path=[]
